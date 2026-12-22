@@ -115,9 +115,9 @@ class OauthController < ApplicationController
 
           # Get user info from OAuth provider
           user_info = get_user_info(token_response['access_token'])
-          Rails.logger.info "OAuth user info: #{user_info.inspect}"
           
           if user_info
+            Rails.logger.info "OAuth user info received for subject #{user_info['sub'].inspect}"
             # Find or create user in Redmine
             user = find_or_create_user(user_info)
             if user == :user_not_found
@@ -516,8 +516,8 @@ class OauthController < ApplicationController
         end
 
         resolved_custom_fields.each do |cf_id, value|
-          if user.custom_field_values[cf_id].to_s != value.to_s
-            user.custom_field_values[cf_id] = value
+          if user.custom_field_value(cf_id).to_s != value.to_s
+            user.custom_field_values = { cf_id => value }
             updated = true
           end
         end

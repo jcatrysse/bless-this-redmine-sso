@@ -696,6 +696,27 @@ if defined?(OauthController) && defined?(Setting)
         expect(headers['Accept']).to eq('application/json')
       end
 
+      it 'does not write the claims of the user to the log' do
+        logged = []
+        [:debug, :info, :warn, :error].each { |level| allow(logger).to receive(level) { |message| logged << message.to_s } }
+        user_info = {
+          'sub' => 'user-123',
+          'email' => 'user@example.com',
+          'given_name' => 'Firstname-claim',
+          'phone_number' => 'Phone-claim'
+        }
+        allow(controller).to receive(:exchange_code_for_token).and_return('access_token' => 'access-token')
+        allow(controller).to receive(:verify_id_token)
+        allow(controller).to receive(:get_user_info).and_return(user_info)
+        allow(controller).to receive(:find_or_create_user).and_return(:user_not_found)
+        session[:oauth_state] = 'expected'
+
+        get :callback, params: { state: 'expected', code: 'auth-code' }
+
+        expect(controller).to have_received(:find_or_create_user).with(user_info)
+        expect(logged.join("\n")).not_to match(/user@example\.com|Firstname-claim|Phone-claim|access-token/)
+      end
+
       it 'aborts the OAuth flow when id_token validation fails' do
         captured_form_params = {}
         http_token = instance_double(Net::HTTP)
@@ -905,6 +926,31 @@ if defined?(OauthController) && defined?(Setting)
 
         expect(user).to be_present
         expect(user.custom_field_value(cf)).to eq('IT')
+      end
+
+      it 'updates a mapped custom field of an existing user and leaves the others alone' do
+        cf = UserCustomField.create!(name: "Department #{SecureRandom.hex(4)}", field_format: 'string')
+        other = UserCustomField.create!(name: "Phone #{SecureRandom.hex(4)}", field_format: 'string')
+        login = "jdoe_cf_update_#{SecureRandom.hex(4)}"
+        user = User.new(login: login, firstname: 'John', lastname: 'Doe', status: User::STATUS_ACTIVE)
+        user.password = 'Passw0rd!'
+        user.password_confirmation = 'Passw0rd!'
+        user.mail = "#{login}@example.com"
+        user.custom_field_values = { cf.id => 'IT', other.id => '555' }
+        user.save!
+
+        Setting.plugin_bless_this_redmine_sso = {
+          'oauth_login_field' => 'login',
+          "oauth_custom_field_#{cf.id}" => 'dept',
+          'oauth_update_existing' => '1'
+        }
+
+        result = controller.send(:find_or_create_user, { 'login' => login, 'dept' => 'Survey' })
+
+        expect(result.id).to eq(user.id)
+        stored = User.find(user.id)
+        expect(stored.custom_field_value(cf)).to eq('Survey')
+        expect(stored.custom_field_value(other)).to eq('555')
       end
     end
 

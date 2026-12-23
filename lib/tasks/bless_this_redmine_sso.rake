@@ -14,7 +14,7 @@ namespace :redmine do
     def mapping_presets
       {
         'generic' => {
-          'oauth_login_field' => 'name,preferred_username,sub,login,userPrincipalName',
+          'oauth_login_field' => 'preferred_username,sub,login,userPrincipalName',
           'oauth_email_field' => 'email,mail,userPrincipalName',
           'oauth_firstname_field' => 'given_name,firstName,first_name,givenName',
           'oauth_lastname_field' => 'family_name,lastName,last_name,sn'
@@ -32,7 +32,7 @@ namespace :redmine do
           'oauth_lastname_field' => 'family_name'
         },
         'casdoor' => {
-          'oauth_login_field' => 'name,preferred_username,sub',
+          'oauth_login_field' => 'preferred_username,sub',
           'oauth_email_field' => 'email',
           'oauth_firstname_field' => 'given_name,firstName',
           'oauth_lastname_field' => 'family_name,lastName'
@@ -601,7 +601,7 @@ namespace :redmine do
       puts "Raw user info response:"
       puts JSON.pretty_generate(data)
 
-      login = resolve_field(data, settings['oauth_login_field'])
+      login = resolve_field(data, BlessThisRedmineSso::Connection.login_keys(settings).join(','))
       email = resolve_field(data, settings['oauth_email_field'])
       firstname = resolve_field(data, settings['oauth_firstname_field'])
       lastname = resolve_field(data, settings['oauth_lastname_field'])

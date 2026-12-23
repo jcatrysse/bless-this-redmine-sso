@@ -64,7 +64,9 @@ RSpec.describe BlessThisRedmineSso::Discovery do
       expect(result[:settings]['oauth_authorize_url']).to eq('https://login.microsoftonline.com/common/oauth2/v2.0/authorize')
       expect(result[:settings]['oauth_expected_issuer']).to eq('https://login.microsoftonline.com/contoso.onmicrosoft.com/v2.0')
       expect(result[:settings]['oauth_logout_url']).to eq('https://login.microsoftonline.com/common/oauth2/v2.0/logout')
-      expect(result[:settings]['oauth_scope']).to eq('openid email profile offline_access')
+      # The microsoft preset reads userPrincipalName, which only Graph /me returns.
+      expect(result[:settings]['oauth_userinfo_url']).to eq('https://graph.microsoft.com/v1.0/me')
+      expect(result[:settings]['oauth_scope']).to eq('openid email profile offline_access User.Read')
       expect(result[:settings]['oauth_provider_name']).to eq('Microsoft Entra ID')
     end
 

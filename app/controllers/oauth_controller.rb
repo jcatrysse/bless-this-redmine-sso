@@ -123,6 +123,10 @@ class OauthController < ApplicationController
             if user == :user_not_found
               flash[:error] = l(:flash_authentication_failed, scope: :bless_this_redmine_sso)
               redirect_to signin_path
+            elsif user == :login_field_missing
+              flash[:error] = l(:flash_login_field_missing, scope: :bless_this_redmine_sso,
+                                fields: ERB::Util.h(settings['oauth_login_field']))
+              redirect_to signin_path
             elsif user&.errors&.any?
               flash[:error] = ERB::Util.h(user.errors.full_messages.join(', '))
               redirect_to signin_path
@@ -404,7 +408,7 @@ class OauthController < ApplicationController
     # Extract user data from OAuth response using configurable mappings
     settings = Setting.plugin_bless_this_redmine_sso
 
-    login_keys = settings['oauth_login_field'].to_s.split(',').map(&:strip)
+    login_keys = BlessThisRedmineSso::Connection.login_keys(settings)
     email_keys = settings['oauth_email_field'].to_s.split(',').map(&:strip)
     firstname_keys = settings['oauth_firstname_field'].to_s.split(',').map(&:strip)
     lastname_keys = settings['oauth_lastname_field'].to_s.split(',').map(&:strip)
@@ -421,8 +425,9 @@ class OauthController < ApplicationController
       end
     end
 
-    username = login_keys.map { |key| user_info[key] }.find(&:present?) ||
-               user_info['name'] || user_info['preferred_username'] || user_info['sub'] || user_info['login']
+    username = login_keys.map { |key| user_info[key] }.find(&:present?)
+    return :login_field_missing if username.blank?
+
     email = email_keys.map { |key| user_info[key] }.find(&:present?) ||
             user_info['email']
     email = email.to_s.downcase if email.present?
@@ -442,14 +447,12 @@ class OauthController < ApplicationController
                        end
 
     username_downcase = username.to_s.downcase
-    user = if username.present?
-             if case_insensitive
-               User.find_by('LOWER(login) = ?', username_downcase)
-             else
-               # MySQL/MariaDB compare with a case-insensitive collation, so
-               # check the casing in Ruby, as core User.find_by_login does.
-               User.where(login: username).detect { |u| u.login == username }
-             end
+    user = if case_insensitive
+             User.find_by('LOWER(login) = ?', username_downcase)
+           else
+             # MySQL/MariaDB compare with a case-insensitive collation, so
+             # check the casing in Ruby, as core User.find_by_login does.
+             User.where(login: username).detect { |u| u.login == username }
            end
     if user.nil? && match_by_email && email.present?
       user = User.find_by_mail(email)

@@ -26,7 +26,7 @@ Redmine::Plugin.register :bless_this_redmine_sso do
     'oauth_pkce' => false,
     'oauth_bypass_twofa' => true,
     'oauth_mapping_preset' => 'generic',
-    'oauth_login_field' => 'name,preferred_username,sub,login,userPrincipalName',
+    'oauth_login_field' => 'preferred_username,sub,login,userPrincipalName',
     'oauth_email_field' => 'email,mail,userPrincipalName',
     'oauth_firstname_field' => 'given_name,firstName,first_name,givenName',
     'oauth_lastname_field' => 'family_name,lastName,last_name,sn',

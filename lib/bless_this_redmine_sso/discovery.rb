@@ -46,6 +46,10 @@ module BlessThisRedmineSso
         scope: 'openid email profile offline_access User.Read',
         mapping_preset: 'microsoft',
         after: lambda do |settings, metadata, options|
+          # The endpoint from the discovery document does not return
+          # userPrincipalName, the login field of the microsoft preset.
+          settings['oauth_userinfo_url'] = 'https://graph.microsoft.com/v1.0/me'
+          settings['oauth_scope'] = 'openid email profile offline_access User.Read'
           tenant = (options[:tenant] || options[:microsoft_tenant]).to_s.strip
           tenant = 'common' if tenant.empty?
           issuer = metadata['issuer'].to_s

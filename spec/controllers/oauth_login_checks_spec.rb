@@ -304,4 +304,18 @@ RSpec.describe OauthController, type: :controller do
     expect(flash[:error]).to eq(message(:flash_user_inactive))
     expect(User.find(user.id)).to have_attributes(firstname: 'First', mail: user.mail, last_login_on: nil)
   end
+
+  describe 'creating accounts' do
+    it 'is off by default' do
+      expect(Setting.available_settings['plugin_bless_this_redmine_sso']['default']['oauth_auto_create']).to be(false)
+    end
+
+    it 'stays on where it was saved as on' do
+      settings['oauth_auto_create'] = '1'
+      login = "sso_new_#{SecureRandom.hex(4)}"
+      sso_login({ 'sub' => SecureRandom.hex(8), 'preferred_username' => login, 'email' => "#{login}@example.net", 'given_name' => 'New', 'family_name' => 'User' })
+      created_users << User.find_by_login(login)
+      expect(session[:user_id]).to eq(created_users.last.id)
+    end
+  end
 end

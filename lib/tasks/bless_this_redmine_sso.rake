@@ -123,7 +123,7 @@ namespace :redmine do
         'oauth_provider_name' => provider_name,
         'oauth_client_id' => client_id,
         'oauth_client_secret' => client_secret,
-        'oauth_auto_create' => ENV['OAUTH_AUTO_CREATE'] || '1',
+        'oauth_auto_create' => ENV['OAUTH_AUTO_CREATE'] || '0',
         'oauth_update_existing' => ENV['OAUTH_UPDATE_EXISTING'] || '1',
         'oauth_match_by_email' => ENV['OAUTH_MATCH_BY_EMAIL'] || '0',
         'oauth_case_insensitive_login' => ENV['OAUTH_CASE_INSENSITIVE_LOGIN'] || '1',
@@ -696,9 +696,9 @@ namespace :redmine do
       puts "  OAUTH_EMAIL_FIELD            - Override email mapping"
       puts "  OAUTH_FIRSTNAME_FIELD        - Override first name mapping"
       puts "  OAUTH_LASTNAME_FIELD         - Override last name mapping"
-      puts "  OAUTH_AUTO_CREATE            - Auto-create users (1 or 0)"
+      puts "  OAUTH_AUTO_CREATE            - Auto-create users (1 or 0, default 0)"
       puts "  OAUTH_UPDATE_EXISTING        - Update existing users (1 or 0)"
-      puts "  OAUTH_MATCH_BY_EMAIL         - Match users by email when logins differ (1 or 0)"
+      puts "  OAUTH_MATCH_BY_EMAIL         - Match users by verified email when logins differ (1 or 0)"
       puts "  OAUTH_CASE_INSENSITIVE_LOGIN - Ignore login casing when matching users (1 or 0)"
       puts "  OAUTH_BYPASS_TWOFA           - Skip Redmine two-factor activation (1 or 0)"
       puts "  OAUTH_PKCE                   - Use PKCE code challenge (1 or 0, default 1)"

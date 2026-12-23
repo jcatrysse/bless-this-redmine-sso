@@ -30,7 +30,7 @@ Redmine::Plugin.register :bless_this_redmine_sso do
     'oauth_email_field' => 'email,mail,userPrincipalName',
     'oauth_firstname_field' => 'given_name,firstName,first_name,givenName',
     'oauth_lastname_field' => 'family_name,lastName,last_name,sn',
-    'oauth_auto_create' => true,
+    'oauth_auto_create' => false,
     'oauth_update_existing' => true,
     'oauth_match_by_email' => false,
     'oauth_case_insensitive_login' => true,

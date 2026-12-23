@@ -22,6 +22,18 @@ class SsoIdentity < ApplicationRecord
       where(key).detect { |identity| identity.issuer == key[:issuer] && identity.subject == key[:subject] }&.user
     end
 
+    # Links an account to the identity it signs in with; from then on the link
+    # decides, not the login. False when the account has another identity.
+    def link(user, key)
+      transaction(requires_new: true) { create!(key.merge(user: user)) }
+      Rails.logger.info "SSO #{user.admin? ? 'admin' : 'user'} linked: '#{user.login}' (id #{user.id}) " \
+                        "to subject #{key[:subject].inspect} of #{key[:issuer]}"
+      true
+    rescue ActiveRecord::RecordNotUnique
+      # Also ends up here when the same person signs in twice at the same time.
+      user_for(key) == user
+    end
+
     # Forgets the identities of a user, so the next SSO login links again.
     # Returns how many there were, or nil without such a user.
     def unlink(login)

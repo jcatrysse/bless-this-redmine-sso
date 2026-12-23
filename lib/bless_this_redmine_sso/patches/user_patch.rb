@@ -32,6 +32,38 @@ module BlessThisRedmineSso
         pref[SSO_USER_PREF] = '1'
         pref.save
       end
+
+      # Takes over what the provider says about the user; blank values change
+      # nothing. The errors are on the user when it returns false.
+      def update_from_sso(profile)
+        updated = false
+        # The login is intentionally left untouched to preserve the existing
+        # Redmine username even if the OAuth provider uses different casing.
+        { firstname: profile[:firstname], lastname: profile[:lastname] }.each do |name, value|
+          next if value.blank? || self[name] == value
+
+          self[name] = value
+          updated = true
+        end
+        if profile[:mail].present? && !mail.casecmp?(profile[:mail])
+          if email_address
+            email_address.update(address: profile[:mail])
+          else
+            build_email_address(address: profile[:mail])
+          end
+          updated = true
+        end
+        (profile[:custom_fields] || {}).each do |cf_id, value|
+          next if custom_field_value(cf_id).to_s == value.to_s
+
+          self.custom_field_values = { cf_id => value }
+          updated = true
+        end
+        return true if !updated || save
+
+        Rails.logger.error "Failed to update user: #{errors.full_messages.join(', ')}"
+        false
+      end
     end
   end
 end

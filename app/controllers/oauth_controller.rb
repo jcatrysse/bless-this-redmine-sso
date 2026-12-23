@@ -148,8 +148,7 @@ class OauthController < ApplicationController
               back_url = session.delete(:oauth_back_url)
               redirect_target = back_url && validate_back_url(back_url)
               bypass_twofa = %w[1 true].include?(settings['oauth_bypass_twofa'].to_s.downcase)
-              if !bypass_twofa && user.twofa_active?
-                user.mark_as_bless_this_sso_user!
+              if ask_twofa?(settings, user)
                 start_twofa_confirmation(user, redirect_target)
                 return
               end
@@ -197,6 +196,10 @@ class OauthController < ApplicationController
   # provider; this makes it stop there and show why the login was refused.
   def flag_refused_login
     flash[:oauth_refused] = true if flash[:error].present?
+  end
+
+  def ask_twofa?(settings, user)
+    user.twofa_active? && !%w[1 true].include?(settings['oauth_bypass_twofa'].to_s.downcase)
   end
 
   # Hands over to core's second step (AccountController#twofa), which asks for
@@ -555,43 +558,21 @@ class OauthController < ApplicationController
         return user
       end
     else
-      return :identity_conflict unless linked || link_identity(user, identity)
-
-      # Update user info from OAuth if needed
-      update_existing = %w[1 true].include?(settings['oauth_update_existing'].to_s.downcase)
-      updated = false
-      if update_existing
-        # The login is intentionally left untouched to preserve the existing
-        # Redmine username even if the OAuth provider uses different casing.
-        if user.firstname != first_name && first_name.present?
-          user.firstname = first_name
-          updated = true
-        end
-        if user.lastname != last_name && last_name.present?
-          user.lastname = last_name
-          updated = true
-        end
-        if email.present? && !user.mail.casecmp?(email)
-          if user.email_address
-            user.email_address.update(address: email)
-          else
-            user.build_email_address(address: email)
-          end
-          updated = true
-        end
-
-        resolved_custom_fields.each do |cf_id, value|
-          if user.custom_field_value(cf_id).to_s != value.to_s
-            user.custom_field_values = { cf_id => value }
-            updated = true
-          end
-        end
+      profile = {}
+      if %w[1 true].include?(settings['oauth_update_existing'].to_s.downcase)
+        profile = { firstname: first_name, lastname: last_name, mail: email, custom_fields: resolved_custom_fields }
       end
+      if ask_twofa?(settings, user)
+        # Nothing changes on the account before the code is right, see
+        # AccountControllerPatch#handle_active_user.
+        return :identity_conflict unless linked || user.sso_identities.where(issuer: identity[:issuer]).empty?
 
-      if updated && !user.save
-        Rails.logger.error "Failed to update user: #{user.errors.full_messages.join(', ')}"
+        session[:oauth_pending] = { user_id: user.id, identity: identity, profile: profile }
         return user
       end
+      return :identity_conflict unless linked || SsoIdentity.link(user, identity)
+
+      user.update_from_sso(profile)
     end
 
     user
@@ -626,18 +607,6 @@ class OauthController < ApplicationController
     end
 
     user
-  end
-
-  # Links an account to the identity it signs in with; from then on the link
-  # decides, not the login. False when the account has another identity.
-  def link_identity(user, identity)
-    SsoIdentity.transaction(requires_new: true) { SsoIdentity.create!(identity.merge(user: user)) }
-    Rails.logger.info "SSO #{user.admin? ? 'admin' : 'user'} linked: '#{user.login}' (id #{user.id}) " \
-                      "to subject #{identity[:subject].inspect} of #{identity[:issuer]}"
-    true
-  rescue ActiveRecord::RecordNotUnique
-    # Also ends up here when the same person signs in twice at the same time.
-    SsoIdentity.user_for(identity) == user
   end
 
   # The user info only counts when it is about the subject of the id_token

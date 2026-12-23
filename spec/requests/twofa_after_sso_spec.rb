@@ -20,6 +20,7 @@ RSpec.describe 'Two-factor authentication after an SSO login', type: :request do
     user
   end
   let(:bypass) { '0' }
+  let(:new_mail) { "new.#{user.login}@example.net" }
 
   before do
     @twofa_setting = Setting.twofa
@@ -28,7 +29,7 @@ RSpec.describe 'Two-factor authentication after an SSO login', type: :request do
       'oauth_enabled' => '1', 'oauth_client_id' => 'cid', 'oauth_client_secret' => secret,
       'oauth_authorize_url' => 'https://id.example.com/authorize', 'oauth_token_url' => 'https://id.example.com/token',
       'oauth_userinfo_url' => 'https://id.example.com/userinfo', 'oauth_expected_issuer' => 'https://id.example.com',
-      'oauth_login_field' => 'preferred_username', 'oauth_bypass_twofa' => bypass
+      'oauth_login_field' => 'preferred_username', 'oauth_bypass_twofa' => bypass, 'oauth_update_existing' => '1'
     }
   end
 
@@ -39,13 +40,15 @@ RSpec.describe 'Two-factor authentication after an SSO login', type: :request do
     Setting.twofa = @twofa_setting
   end
 
-  def sso_login(back_url: nil)
+  def sso_login(back_url: nil, subject: user.login)
     get '/oauth/sso/authorize', params: { back_url: back_url }.compact
     query = Rack::Utils.parse_nested_query(URI.parse(response.location).query)
-    token = JWT.encode({ 'iss' => 'https://id.example.com', 'aud' => 'cid', 'sub' => user.login, 'nonce' => query['nonce'],
+    token = JWT.encode({ 'iss' => 'https://id.example.com', 'aud' => 'cid', 'sub' => subject, 'nonce' => query['nonce'],
                          'exp' => Time.now.to_i + 300 }, secret, 'HS256')
     allow_any_instance_of(OauthController).to receive(:exchange_code_for_token).and_return('access_token' => 'at', 'id_token' => token)
-    allow_any_instance_of(OauthController).to receive(:get_user_info).and_return('sub' => user.login, 'preferred_username' => user.login)
+    allow_any_instance_of(OauthController).to receive(:get_user_info).and_return(
+      'sub' => subject, 'preferred_username' => user.login, 'given_name' => 'Renamed', 'email' => new_mail
+    )
     get '/oauth/callback', params: { state: query['state'], code: 'code' }
   end
 
@@ -71,6 +74,49 @@ RSpec.describe 'Two-factor authentication after an SSO login', type: :request do
     post '/account/twofa', params: { twofa_code: 'wrong' }
     expect(response).to redirect_to('/account/twofa/confirm')
     expect(signed_in?).to be(false)
+  end
+
+  def account
+    found = User.find(user.id)
+    [found.firstname, found.mail, found.bless_this_sso_user?, SsoIdentity.where(user_id: user.id).pluck(:subject)]
+  end
+
+  it 'changes the account only when the code is right' do
+    before = account
+    expect(before).to eq(['Two', "#{user.login}@example.net", false, []])
+    sso_login
+    expect(account).to eq(before)
+    post '/account/twofa', params: { twofa_code: 'wrong' }
+    expect(account).to eq(before)
+    post '/account/twofa', params: { twofa_code: ROTP::TOTP.new(totp_key).now }
+    expect(signed_in?).to be(true)
+    expect(account).to eq(['Renamed', new_mail, true, [user.login]])
+  end
+
+  it 'forgets an SSO login that stopped at the code when the user signs in with a password' do
+    before = account
+    sso_login
+    post '/login', params: { username: user.login, password: 'Passw0rd!Passw0rd' }
+    post '/account/twofa', params: { twofa_code: ROTP::TOTP.new(totp_key).now }
+    expect(signed_in?).to be(true)
+    expect(account).to eq(before)
+  end
+
+  it 'does not ask for the code when the account has another identity' do
+    SsoIdentity.create!(user: user, issuer: 'https://id.example.com', subject: 'linked-before')
+    sso_login
+    expect(response).to redirect_to('/login')
+    expect(signed_in?).to be(false)
+  end
+
+  it 'refuses when the account gets another identity while the code is asked' do
+    sso_login
+    SsoIdentity.create!(user: user, issuer: 'https://id.example.com', subject: 'linked-meanwhile')
+    post '/account/twofa', params: { twofa_code: ROTP::TOTP.new(totp_key).now }
+    expect(response).to redirect_to('/login')
+    expect(flash[:error]).to eq(I18n.t('bless_this_redmine_sso.flash_identity_conflict'))
+    expect(signed_in?).to be(false)
+    expect(account.first).to eq('Two')
   end
 
   context 'when the bypass is on' do

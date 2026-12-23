@@ -67,7 +67,7 @@ Run `redmine:plugins:migrate`, then open the settings page: it lists the setting
 - Logins and addresses that differ only in an accent are not the same on MySQL/MariaDB either.
 - Token, JWKS, user info and discovery URLs need https, except on localhost.
 - A locked account is refused before anything is updated.
-- With "Bypass Redmine MFA" off, Redmine asks for the two-factor code after an SSO login.
+- With "Bypass Redmine MFA" off, Redmine asks for the two-factor code after an SSO login; nothing changes on the account before the code is right.
 - The client secret is not shown in the settings any more, and can be set in `config/configuration.yml` (`bless_this_sso_client_secret`).
 - SSO-only mode shows why a login was refused instead of returning to the provider.
 - New installations: PKCE is on, auto-create is off. Saved settings are not changed.

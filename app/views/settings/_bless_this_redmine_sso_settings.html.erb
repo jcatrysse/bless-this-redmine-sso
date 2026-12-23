@@ -186,9 +186,13 @@
 
   <p>
     <%= content_tag 'label', l(:label_login_field, scope: :bless_this_redmine_sso) + ':' %>
-    <%= text_field_tag 'settings[oauth_login_field]', @settings['oauth_login_field'], placeholder: l(:placeholder_login_field, scope: :bless_this_redmine_sso), size: 70 %>
+    <%= text_field_tag 'settings[oauth_login_field]', BlessThisRedmineSso::Connection.login_field(@settings), placeholder: l(:placeholder_login_field, scope: :bless_this_redmine_sso), size: 70 %>
     <em><%= l(:hint_login_field, scope: :bless_this_redmine_sso) %></em>
   </p>
+  <%= content_tag 'div', l(:warning_login_field_name, scope: :bless_this_redmine_sso),
+                  id: 'oauth_login_field_warning', class: 'flash warning',
+                  style: ('display: none;' unless BlessThisRedmineSso::Connection.name_as_login?(@settings)),
+                  data: { keys: BlessThisRedmineSso::Connection::NAME_KEYS } %>
 
   <% case_insensitive_value = @settings.key?('oauth_case_insensitive_login') ? @settings['oauth_case_insensitive_login'] : true %>
   <% case_insensitive_checked = if case_insensitive_value == true || case_insensitive_value == false
@@ -307,6 +311,18 @@
         var firstnameField = document.getElementById('settings_oauth_firstname_field');
         var lastnameField = document.getElementById('settings_oauth_lastname_field');
 
+        var loginFieldWarning = document.getElementById('oauth_login_field_warning');
+
+        function toggleLoginFieldWarning() {
+            var names = JSON.parse(loginFieldWarning.dataset.keys);
+            var named = loginField.value.split(',').some(function (key) {
+                return names.indexOf(key.trim().toLowerCase()) !== -1;
+            });
+            loginFieldWarning.style.display = named ? '' : 'none';
+        }
+
+        loginField.addEventListener('input', toggleLoginFieldWarning);
+
         function toggleWarning() {
             if (ssoOnlyCheckbox.checked) {
                 warningDiv.style.display = 'block';
@@ -352,6 +368,7 @@
                 emailField.value = p.email;
                 firstnameField.value = p.firstname;
                 lastnameField.value = p.lastname;
+                toggleLoginFieldWarning();
             }
         }
 

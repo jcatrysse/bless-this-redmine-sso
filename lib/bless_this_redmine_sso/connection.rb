@@ -4,9 +4,17 @@ module BlessThisRedmineSso
   # Reads the connection settings, for the controller, the settings page and
   # the rake tasks alike.
   module Connection
-    # `name` is a display name in OpenID Connect: users can often change it and
-    # it is not unique, so it never identifies a login, whatever is configured.
-    REFUSED_LOGIN_KEYS = %w[name].freeze
+    # Keys with the name of a person: not unique, and users can often change it.
+    # The settings page warns when one of them is a login field.
+    NAME_KEYS = %w[name displayname display_name nickname given_name givenname first_name firstname
+                   family_name familyname last_name lastname surname sn].freeze
+
+    # What earlier versions filled in by themselves. Nobody chose the display
+    # name that these start with, so it is left out.
+    FORMER_LOGIN_FIELDS = %w[
+      name,preferred_username,sub,login,userPrincipalName
+      name,preferred_username,sub
+    ].freeze
 
     # Key in config/configuration.yml that takes precedence over the setting.
     CLIENT_SECRET_KEY = 'bless_this_sso_client_secret'
@@ -66,9 +74,19 @@ module BlessThisRedmineSso
         issuer.to_s[ENTRA_ISSUER, 1]
       end
 
+      def login_field(settings)
+        value = settings['oauth_login_field'].to_s
+        former = value.delete(' ')
+        FORMER_LOGIN_FIELDS.include?(former) ? former.delete_prefix('name,') : value
+      end
+
       # The user info keys that may hold the login, in the configured order.
       def login_keys(settings)
-        settings['oauth_login_field'].to_s.split(',').map(&:strip).reject(&:blank?) - REFUSED_LOGIN_KEYS
+        login_field(settings).split(',').map(&:strip).reject(&:blank?)
+      end
+
+      def name_as_login?(settings)
+        login_keys(settings).any? { |key| NAME_KEYS.include?(key.downcase) }
       end
     end
   end

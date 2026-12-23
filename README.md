@@ -320,7 +320,9 @@ for the file, and withdraw the old one.
 
 ## User Mapping
 
-The plugin maps OAuth user data to Redmine fields using configurable lists of JSON keys. In the plugin settings you can define comma-separated lists for each field; the first non-blank value found in the user info response is used. When none of the login fields is in the response, the login of an account that is not linked yet is refused. The key `name` is not accepted as login field: a display name is not unique and users can often change it themselves.
+The plugin maps OAuth user data to Redmine fields using configurable lists of JSON keys. In the plugin settings you can define comma-separated lists for each field; the first non-blank value found in the user info response is used. When none of the login fields is in the response, the login of an account that is not linked yet is refused. You can use any key as login field, for example `preferred_username`, `userPrincipalName`, `upn`, `email`, `sub` or a key of your own provider.
+
+The login field only counts at the first SSO login, when an account gets linked (see [Linked accounts](#linked-accounts)). Choose one that is unique and that users cannot change themselves. A display name such as `name` is neither: someone could get the account of somebody else at that first login, and the settings page warns about it. Use `email` only when the provider verifies the addresses.
 
 A preset dropdown is available to load default mappings for common providers (Generic OpenID, Microsoft Azure AD, Google, Casdoor). After selecting a preset you can still adjust the fields manually. To see which keys your provider returns and how they resolve, run `rake redmine:bless_this_sso:validate_flow`.
 
@@ -373,7 +375,8 @@ oauth_lastname_field: sn,surname
 1. Run the plugin migrations: the links between accounts and identities have their own table
 2. Open the settings page: it lists what is missing (an expected issuer, an https URL). SSO logins are refused until that list is empty
 3. For Microsoft, check that the expected issuer contains your tenant ID and that the login field is in the user info (`userPrincipalName` with the Graph URL)
-4. The values you saved for auto-create, PKCE and the MFA bypass stay as they are; consider turning PKCE on
+4. Earlier versions filled in `name` as the first login field. Where that list was never changed, `name` is left out now. If your logins really come from `name`, enter it as login field yourself
+5. The values you saved for auto-create, PKCE and the MFA bypass stay as they are; consider turning PKCE on
 
 ### "This Redmine account is linked to another identity"
 The login or address belongs to an account that another identity at the provider signs in with. If the person got a new account at the provider, use the `unlink` task from [Linked accounts](#linked-accounts).

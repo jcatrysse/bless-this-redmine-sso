@@ -136,7 +136,7 @@ class OauthController < ApplicationController
               redirect_to signin_path
             elsif user == :login_field_missing
               flash[:error] = l(:flash_login_field_missing, scope: :bless_this_redmine_sso,
-                                fields: ERB::Util.h(settings['oauth_login_field']))
+                                fields: ERB::Util.h(BlessThisRedmineSso::Connection.login_field(settings)))
               redirect_to signin_path
             elsif user&.errors&.any?
               flash[:error] = ERB::Util.h(user.errors.full_messages.join(', '))

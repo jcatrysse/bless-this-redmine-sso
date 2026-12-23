@@ -51,6 +51,22 @@ if defined?(SettingsController) && defined?(Setting)
       expect(Nokogiri::HTML(response.body).css('#errorExplanation')).to be_empty
     end
 
+    it 'warns when a login field holds a name, which stays possible' do
+      { 'name' => true, 'upn, displayName' => true, 'preferred_username,sub' => false, 'employee_code' => false }.each do |field, warned|
+        Setting.plugin_bless_this_redmine_sso = { 'oauth_login_field' => field }
+        get :plugin, params: { id: 'bless_this_redmine_sso' }
+        page = Nokogiri::HTML(response.body)
+        expect(page.at_css("input[name='settings[oauth_login_field]']")['value']).to eq(field)
+        expect(page.at_css('#oauth_login_field_warning')['style'].blank?).to be(warned), field
+      end
+    end
+
+    it 'shows the login fields of an earlier version without the display name' do
+      Setting.plugin_bless_this_redmine_sso = { 'oauth_login_field' => 'name,preferred_username,sub' }
+      get :plugin, params: { id: 'bless_this_redmine_sso' }
+      expect(Nokogiri::HTML(response.body).at_css("input[name='settings[oauth_login_field]']")['value']).to eq('preferred_username,sub')
+    end
+
     describe 'the client secret' do
       let(:stored) { Setting.plugin_bless_this_redmine_sso['oauth_client_secret'] }
 

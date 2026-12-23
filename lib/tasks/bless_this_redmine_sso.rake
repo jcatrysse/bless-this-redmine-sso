@@ -197,7 +197,7 @@ namespace :redmine do
       puts "  JWKS URL: #{settings['oauth_jwks_url'].blank? ? 'None' : settings['oauth_jwks_url']}"
       puts "  Redirect URI: #{settings['oauth_redirect_uri'].empty? ? 'Auto-generated' : settings['oauth_redirect_uri']}"
       puts "  Mapping Preset: #{settings['oauth_mapping_preset'] || 'custom'}"
-      puts "  Login Field(s): #{settings['oauth_login_field']}"
+      puts "  Login Field(s): #{BlessThisRedmineSso::Connection.login_field(settings)}"
       case_insensitive = if settings.key?('oauth_case_insensitive_login')
                            setting_enabled?(settings['oauth_case_insensitive_login'])
                          else
@@ -456,7 +456,7 @@ namespace :redmine do
       puts "  Redirect URI: #{settings['oauth_redirect_uri'].empty? ? 'Auto-generated' : settings['oauth_redirect_uri']}"
       puts "  Logout URL: #{settings['oauth_logout_url'].blank? ? 'None' : settings['oauth_logout_url']}"
       puts "  Mapping Preset: #{settings['oauth_mapping_preset'] || 'custom'}"
-      puts "  Login Field(s): #{settings['oauth_login_field']}"
+      puts "  Login Field(s): #{BlessThisRedmineSso::Connection.login_field(settings)}"
       puts "  Email Field(s): #{settings['oauth_email_field']}"
       puts "  First Name Field(s): #{settings['oauth_firstname_field']}"
       puts "  Last Name Field(s): #{settings['oauth_lastname_field']}"

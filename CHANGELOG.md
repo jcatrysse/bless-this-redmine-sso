@@ -60,7 +60,7 @@ Run `redmine:plugins:migrate`, then open the settings page: it lists the setting
 
 - Accounts are linked to the identity at the provider (issuer and subject; tenant and object ID for Microsoft) in the new table `sso_identities`. Existing accounts are linked at their first SSO login; after that the link decides, not the login or address. `redmine:bless_this_sso:unlink LOGIN=...` removes a link.
 - The user info has to be about the subject of the id_token.
-- The login only comes from the configured login fields, and `name` is not accepted as one of them.
+- The login only comes from the configured login fields. `name` is no longer in the default list, nor in a saved list that is still the old default; the settings page warns when a login field holds a name.
 - The expected issuer is required; for Microsoft it has to contain the ID of one tenant.
 - The id_token needs `exp`, `sub` and the nonce of the login attempt. With a JWKS URL only RS256 is accepted.
 - Matching by email needs `email_verified` from the provider.

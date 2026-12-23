@@ -112,7 +112,7 @@ For this plugin (the former open questions):
 | e2e R7 PostgreSQL, production mode (`docs/e2e`), after Q1-Q3 (2026-10-07) | smoke 13, core 6, plugin scenarios 7 files / 59 screenshots, 0 problems |
 | e2e R7 MariaDB (`docs/e2e/mariadb`), 2026-10-06, before Q1-Q3 | 0 problems; historical, not rerun (PostgreSQL only) |
 | e2e before: feature_version_2.0.0 on 5.1.13 (`docs/e2e/before`) | 67 screenshots; 11 failed expectations, all the behaviour fixed here |
-| R7.0-stable-GEOxyz (`d69b485`), after the identity checks (2026-12-23), PostgreSQL 16 and MySQL 8.0 | rspec 176 examples, 0 failures on both |
+| R7.0-stable-GEOxyz (`d69b485`), after the identity checks (2026-12-23), PostgreSQL 16 and MySQL 8.0 | rspec 185 examples, 0 failures on both |
 | Migrations | `001_create_sso_identities` (2026-12-23), run down and up on PostgreSQL 16 and MySQL 8.0 |
 
 **Review**

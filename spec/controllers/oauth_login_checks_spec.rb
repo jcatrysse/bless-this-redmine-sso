@@ -92,12 +92,23 @@ RSpec.describe OauthController, type: :controller do
       expect(flash[:oauth_refused]).to be(true)
     end
 
-    it 'does not use the display name when it is among the configured fields' do
-      settings['oauth_login_field'] = 'name,preferred_username'
-      user = create_user
-      other = create_user
-      sso_login({ 'sub' => 's-1', 'name' => user.login, 'preferred_username' => other.login })
-      expect(session[:user_id]).to eq(other.id)
+    ['name,preferred_username,sub,login,userPrincipalName', 'name, preferred_username, sub'].each do |former|
+      it "does not use the display name when it is there from an earlier version (#{former})" do
+        settings['oauth_login_field'] = former
+        user = create_user
+        other = create_user
+        sso_login({ 'sub' => 's-1', 'name' => user.login, 'preferred_username' => other.login })
+        expect(session[:user_id]).to eq(other.id)
+      end
+    end
+
+    %w[userPrincipalName upn email sub employee_code name].each do |field|
+      it "can be #{field}, chosen by the administrator" do
+        settings['oauth_login_field'] = field
+        user = create_user(login: "chosen.#{SecureRandom.hex(4)}@example.net")
+        sso_login({ 'sub' => 's-1', 'preferred_username' => 'someone.else', field => user.login })
+        expect(session[:user_id]).to eq(user.id)
+      end
     end
 
     it 'does not fall back to a field that is not configured' do

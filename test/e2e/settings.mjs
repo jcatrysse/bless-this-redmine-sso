@@ -82,6 +82,23 @@ try {
   await t.sudo();
   check(t, rails(`puts Setting.plugin_bless_this_redmine_sso['oauth_client_secret']`) === 'e2e-client-secret', 'saving with an empty secret keeps the stored one');
 
+  // a name as login field: possible, with a warning that follows the field
+  const warning = t.page.locator('#oauth_login_field_warning');
+  check(t, !(await warning.isVisible()), 'no warning for the usual login fields');
+  await t.page.fill('#settings_oauth_login_field', 'upn, name');
+  check(t, await warning.isVisible(), 'warning as soon as a name is a login field');
+  await t.page.selectOption('#oauth_mapping_preset', 'microsoft');
+  check(t, !(await warning.isVisible()), 'the warning goes when a preset replaces the field');
+  await t.page.selectOption('#oauth_mapping_preset', 'generic');
+  await t.page.fill('#settings_oauth_login_field', 'name');
+  await t.page.click('form[action*="settings/plugin"] input[type=submit]');
+  await t.settle();
+  await t.sudo();
+  check(t, (await t.page.inputValue('#settings_oauth_login_field')) === 'name' && (await warning.isVisible()), 'the chosen field is saved, and the warning stays');
+  await warning.scrollIntoViewIfNeeded();
+  await t.shot('login-field-warning', 'A name as login field is saved as chosen; the page warns that a name is not unique', { full: false });
+  await t.page.fill('#settings_oauth_login_field', 'preferred_username');
+
   // settings that make every login fail are listed, with what to change
   await t.page.fill('#settings_oauth_expected_issuer', 'https://login.microsoftonline.com/common/v2.0');
   await t.page.fill('#settings_oauth_token_url', 'http://id.example.net/token');

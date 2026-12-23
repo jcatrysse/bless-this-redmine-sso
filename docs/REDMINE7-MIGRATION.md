@@ -41,6 +41,10 @@ what is left. Written 2026-10-06 from a measured analysis (report at the bottom)
   - `d2fb45f` Discovery: report timeouts, TLS and URL errors instead of crashing
   - `26f38d4`, `607f24e`, `401c7e7` end-to-end scenarios with a fake OpenID provider, evidence for PostgreSQL and MariaDB
 - Decisions of 2026-10-07: `ba22acb` plan, `1dfee51` Q2, `015467c` Q1, `4bafe13` Q3, `3eda83c` e2e
+- Identity checks of 2026-12-23 (see "Identity checks" in the CHANGELOG): accounts are linked to
+  the identity in the ID token (table `sso_identities`), the expected issuer is required, https
+  for the provider addresses, nonce and PKCE, the client secret is not shown, Redmine's
+  two-factor code is asked when "Bypass Redmine MFA" is off
 
 ## Work list for the migration session
 
@@ -108,7 +112,8 @@ For this plugin (the former open questions):
 | e2e R7 PostgreSQL, production mode (`docs/e2e`), after Q1-Q3 (2026-10-07) | smoke 13, core 6, plugin scenarios 7 files / 59 screenshots, 0 problems |
 | e2e R7 MariaDB (`docs/e2e/mariadb`), 2026-10-06, before Q1-Q3 | 0 problems; historical, not rerun (PostgreSQL only) |
 | e2e before: feature_version_2.0.0 on 5.1.13 (`docs/e2e/before`) | 67 screenshots; 11 failed expectations, all the behaviour fixed here |
-| Migrations | none in this plugin |
+| R7.0-stable-GEOxyz (`d69b485`), after the identity checks (2026-12-23), PostgreSQL 16 and MySQL 8.0 | rspec 176 examples, 0 failures on both |
+| Migrations | `001_create_sso_identities` (2026-12-23), run down and up on PostgreSQL 16 and MySQL 8.0 |
 
 **Review**
 
@@ -209,7 +214,6 @@ permissions; everything is admin-only or anonymous/login related.
 
 - Hard-coded `/oauth/...` paths ignore `relative_url_root` (hooks, login patch). Pre-existing; GEOxyz runs at the root.
 - `OAuth user info: ...` is logged at info level with names and e-mail (PII, no secrets). Pre-existing.
-- No OIDC `nonce` is sent or checked; state + PKCE protect the flow. Would be a new feature.
 - Settings hints (`<em>`) wrap beside the wide inputs instead of under them; identical on 5.1 (core `em.info` would fix it). Cosmetic.
 - `session[:oauth_logged_in]` is still set at SSO login but no longer read (Q2); kept because Jan's specs assert it.
 - In SSO-only mode with login required, Sign out ends the Redmine session and the next page goes
@@ -226,7 +230,13 @@ work list.
 Actions the person doing the upgrade must take, or know about, for this plugin:
 
 - The login entry point moved from /oauth/authorize to /oauth/sso/authorize (core OAuth2 provider owns the old path). The IdP redirect URI /oauth/callback is unchanged; update bookmarks and docs.
-- No migrations, no new settings, no data fix.
+- Run the plugin migration (`rake redmine:plugins:migrate`): it adds the table `sso_identities`.
+- Open the plugin settings after the update. When something keeps SSO logins from working (no
+  expected issuer, an address without https), the page lists it at the top. See README "After an
+  update from an earlier version".
+- An existing account is linked to the identity at the provider at its first SSO login; the log
+  has a line for each link (`SSO user linked`, `SSO admin linked`). To remove a link:
+  `rake redmine:bless_this_sso:unlink LOGIN=...`.
 - A successful SSO login starts sudo mode (Q1); SSO admins need no local password.
 - Accounts become "SSO users" (no local password management) at their first SSO login after the upgrade, not before (Q3). To exempt one, see README "Passwords of SSO users".
 - If SSO-only was ever turned off with the old SQL from the settings page: that statement never matched; check `rake redmine:bless_this_sso:status`. Use the corrected statement (settings page, README) or `rake redmine:bless_this_sso:disable_sso_only`.

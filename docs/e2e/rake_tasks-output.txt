@@ -1,27 +1,27 @@
-$ OAUTH_DISCOVERY_URL=http://127.0.0.1:3999/.well-known/openid-configuration OAUTH_CLIENT_ID=redmine-e2e OAUTH_CLIENT_SECRET=*** OAUTH_PROVIDER_NAME=FakeIdP (rake) OAUTH_PKCE=1 rake redmine:bless_this_sso:configure   (exit 0)
+$ OAUTH_DISCOVERY_URL=http://127.0.0.1:3991/.well-known/openid-configuration OAUTH_CLIENT_ID=redmine-e2e OAUTH_CLIENT_SECRET=*** OAUTH_PROVIDER_NAME=FakeIdP (rake) OAUTH_PKCE=1 rake redmine:bless_this_sso:configure   (exit 0)
 Configuring OAuth SSO plugin...
-✓ Loaded discovery metadata from http://127.0.0.1:3999/.well-known/openid-configuration
+✓ Loaded discovery metadata from http://127.0.0.1:3991/.well-known/openid-configuration
 ✓ OAuth SSO configured successfully
 
 Configuration:
   Provider Name: FakeIdP (rake)
   Client (application) ID: redmine-e2e
-  Authorization URL: http://127.0.0.1:3999/authorize
-  Token URL: http://127.0.0.1:3999/token
-  User Info URL: http://127.0.0.1:3999/userinfo
+  Authorization URL: http://127.0.0.1:3991/authorize
+  Token URL: http://127.0.0.1:3991/token
+  User Info URL: http://127.0.0.1:3991/userinfo
   Scope: openid email profile
-  Expected Issuer: http://127.0.0.1:3999
+  Expected Issuer: http://127.0.0.1:3991
   Expected Client ID (aud): redmine-e2e
-  JWKS URL: http://127.0.0.1:3999/jwks
+  JWKS URL: http://127.0.0.1:3991/jwks
   Redirect URI: Auto-generated
   Mapping Preset: generic
-  Login Field(s): name,preferred_username,sub,login,userPrincipalName
+  Login Field(s): preferred_username,sub,login,userPrincipalName
   Case-insensitive Login Matching: Enabled
   Email Field(s): email,mail,userPrincipalName
   First Name Field(s): given_name,firstName,first_name,givenName
   Last Name Field(s): family_name,lastName,last_name,sn
-  Logout URL: http://127.0.0.1:3999/logout
-  Auto-create Users: Enabled
+  Logout URL: http://127.0.0.1:3991/logout
+  Auto-create Users: Disabled
   Update Existing Users: Enabled
   Match Users by Email: Disabled
   Bypass Redmine MFA: Enabled
@@ -36,7 +36,7 @@ OAuth SSO Plugin Status
 =======================
 Status: ✓ Enabled
 SSO-Only Mode: ❌ Disabled
-Auto-create Users: ✓ Enabled
+Auto-create Users: ❌ Disabled
 Update Existing Users: ✓ Enabled
 Match Users by Email: ❌ Disabled
 Case-insensitive Login Matching: ✓ Enabled
@@ -47,17 +47,17 @@ Default Groups: None
 Configuration:
   Provider Name: FakeIdP (rake)
   Client (application) ID: redmine-e2e
-  Authorization URL: http://127.0.0.1:3999/authorize
-  Token URL: http://127.0.0.1:3999/token
-  User Info URL: http://127.0.0.1:3999/userinfo
+  Authorization URL: http://127.0.0.1:3991/authorize
+  Token URL: http://127.0.0.1:3991/token
+  User Info URL: http://127.0.0.1:3991/userinfo
   Scope: openid email profile
-  Expected Issuer: http://127.0.0.1:3999
+  Expected Issuer: http://127.0.0.1:3991
   Expected Client ID (aud): redmine-e2e
-  JWKS URL: http://127.0.0.1:3999/jwks
+  JWKS URL: http://127.0.0.1:3991/jwks
   Redirect URI: Auto-generated
-  Logout URL: http://127.0.0.1:3999/logout
+  Logout URL: http://127.0.0.1:3991/logout
   Mapping Preset: generic
-  Login Field(s): name,preferred_username,sub,login,userPrincipalName
+  Login Field(s): preferred_username,sub,login,userPrincipalName
   Email Field(s): email,mail,userPrincipalName
   First Name Field(s): given_name,firstName,first_name,givenName
   Last Name Field(s): family_name,lastName,last_name,sn
@@ -70,9 +70,9 @@ To disable OAuth SSO: rake redmine:bless_this_sso:disable
 
 $ rake redmine:bless_this_sso:test   (exit 0)
 Testing OAuth SSO configuration...
-✓ Authorization URL: http://127.0.0.1:3999/authorize (format valid)
-✓ Token URL: http://127.0.0.1:3999/token (format valid)
-✓ User Info URL: http://127.0.0.1:3999/userinfo (format valid)
+✓ Authorization URL: http://127.0.0.1:3991/authorize (format valid)
+✓ Token URL: http://127.0.0.1:3991/token (format valid)
+✓ User Info URL: http://127.0.0.1:3991/userinfo (format valid)
 
 ✓ Configuration test complete
 ✓ All required settings present
@@ -104,7 +104,7 @@ OAuth SSO Plugin Status
 =======================
 Status: ✓ Enabled
 SSO-Only Mode: ❌ Disabled
-Auto-create Users: ✓ Enabled
+Auto-create Users: ❌ Disabled
 Update Existing Users: ✓ Enabled
 Match Users by Email: ❌ Disabled
 Case-insensitive Login Matching: ✓ Enabled
@@ -115,17 +115,17 @@ Default Groups: None
 Configuration:
   Provider Name: FakeIdP (rake)
   Client (application) ID: redmine-e2e
-  Authorization URL: http://127.0.0.1:3999/authorize
-  Token URL: http://127.0.0.1:3999/token
-  User Info URL: http://127.0.0.1:3999/userinfo
+  Authorization URL: http://127.0.0.1:3991/authorize
+  Token URL: http://127.0.0.1:3991/token
+  User Info URL: http://127.0.0.1:3991/userinfo
   Scope: openid email profile
-  Expected Issuer: http://127.0.0.1:3999
+  Expected Issuer: http://127.0.0.1:3991
   Expected Client ID (aud): redmine-e2e
-  JWKS URL: http://127.0.0.1:3999/jwks
+  JWKS URL: http://127.0.0.1:3991/jwks
   Redirect URI: Auto-generated
-  Logout URL: http://127.0.0.1:3999/logout
+  Logout URL: http://127.0.0.1:3991/logout
   Mapping Preset: generic
-  Login Field(s): name,preferred_username,sub,login,userPrincipalName
+  Login Field(s): preferred_username,sub,login,userPrincipalName
   Email Field(s): email,mail,userPrincipalName
   First Name Field(s): given_name,firstName,first_name,givenName
   Last Name Field(s): family_name,lastName,last_name,sn
@@ -143,7 +143,7 @@ OAuth SSO Plugin Status
 =======================
 Status: ✓ Enabled
 SSO-Only Mode: ❌ Disabled
-Auto-create Users: ✓ Enabled
+Auto-create Users: ❌ Disabled
 Update Existing Users: ✓ Enabled
 Match Users by Email: ❌ Disabled
 Case-insensitive Login Matching: ✓ Enabled
@@ -154,17 +154,17 @@ Default Groups: None
 Configuration:
   Provider Name: FakeIdP (rake)
   Client (application) ID: redmine-e2e
-  Authorization URL: http://127.0.0.1:3999/authorize
-  Token URL: http://127.0.0.1:3999/token
-  User Info URL: http://127.0.0.1:3999/userinfo
+  Authorization URL: http://127.0.0.1:3991/authorize
+  Token URL: http://127.0.0.1:3991/token
+  User Info URL: http://127.0.0.1:3991/userinfo
   Scope: openid email profile
-  Expected Issuer: http://127.0.0.1:3999
+  Expected Issuer: http://127.0.0.1:3991
   Expected Client ID (aud): redmine-e2e
-  JWKS URL: http://127.0.0.1:3999/jwks
+  JWKS URL: http://127.0.0.1:3991/jwks
   Redirect URI: Auto-generated
-  Logout URL: http://127.0.0.1:3999/logout
+  Logout URL: http://127.0.0.1:3991/logout
   Mapping Preset: generic
-  Login Field(s): name,preferred_username,sub,login,userPrincipalName
+  Login Field(s): preferred_username,sub,login,userPrincipalName
   Email Field(s): email,mail,userPrincipalName
   First Name Field(s): given_name,firstName,first_name,givenName
   Last Name Field(s): family_name,lastName,last_name,sn
@@ -182,7 +182,7 @@ OAuth SSO Plugin Status
 =======================
 Status: ✓ Enabled
 SSO-Only Mode: ❌ Disabled
-Auto-create Users: ✓ Enabled
+Auto-create Users: ❌ Disabled
 Update Existing Users: ✓ Enabled
 Match Users by Email: ✓ Enabled
 Case-insensitive Login Matching: ✓ Enabled
@@ -193,17 +193,17 @@ Default Groups: None
 Configuration:
   Provider Name: FakeIdP (rake)
   Client (application) ID: redmine-e2e
-  Authorization URL: http://127.0.0.1:3999/authorize
-  Token URL: http://127.0.0.1:3999/token
-  User Info URL: http://127.0.0.1:3999/userinfo
+  Authorization URL: http://127.0.0.1:3991/authorize
+  Token URL: http://127.0.0.1:3991/token
+  User Info URL: http://127.0.0.1:3991/userinfo
   Scope: openid email profile
-  Expected Issuer: http://127.0.0.1:3999
+  Expected Issuer: http://127.0.0.1:3991
   Expected Client ID (aud): redmine-e2e
-  JWKS URL: http://127.0.0.1:3999/jwks
+  JWKS URL: http://127.0.0.1:3991/jwks
   Redirect URI: Auto-generated
-  Logout URL: http://127.0.0.1:3999/logout
+  Logout URL: http://127.0.0.1:3991/logout
   Mapping Preset: generic
-  Login Field(s): name,preferred_username,sub,login,userPrincipalName
+  Login Field(s): preferred_username,sub,login,userPrincipalName
   Email Field(s): email,mail,userPrincipalName
   First Name Field(s): given_name,firstName,first_name,givenName
   Last Name Field(s): family_name,lastName,last_name,sn
@@ -221,7 +221,7 @@ OAuth SSO Plugin Status
 =======================
 Status: ✓ Enabled
 SSO-Only Mode: ❌ Disabled
-Auto-create Users: ✓ Enabled
+Auto-create Users: ❌ Disabled
 Update Existing Users: ✓ Enabled
 Match Users by Email: ❌ Disabled
 Case-insensitive Login Matching: ✓ Enabled
@@ -232,17 +232,17 @@ Default Groups: None
 Configuration:
   Provider Name: FakeIdP (rake)
   Client (application) ID: redmine-e2e
-  Authorization URL: http://127.0.0.1:3999/authorize
-  Token URL: http://127.0.0.1:3999/token
-  User Info URL: http://127.0.0.1:3999/userinfo
+  Authorization URL: http://127.0.0.1:3991/authorize
+  Token URL: http://127.0.0.1:3991/token
+  User Info URL: http://127.0.0.1:3991/userinfo
   Scope: openid email profile
-  Expected Issuer: http://127.0.0.1:3999
+  Expected Issuer: http://127.0.0.1:3991
   Expected Client ID (aud): redmine-e2e
-  JWKS URL: http://127.0.0.1:3999/jwks
+  JWKS URL: http://127.0.0.1:3991/jwks
   Redirect URI: Auto-generated
-  Logout URL: http://127.0.0.1:3999/logout
+  Logout URL: http://127.0.0.1:3991/logout
   Mapping Preset: generic
-  Login Field(s): name,preferred_username,sub,login,userPrincipalName
+  Login Field(s): preferred_username,sub,login,userPrincipalName
   Email Field(s): email,mail,userPrincipalName
   First Name Field(s): given_name,firstName,first_name,givenName
   Last Name Field(s): family_name,lastName,last_name,sn
@@ -260,7 +260,7 @@ OAuth SSO Plugin Status
 =======================
 Status: ✓ Enabled
 SSO-Only Mode: ❌ Disabled
-Auto-create Users: ✓ Enabled
+Auto-create Users: ❌ Disabled
 Update Existing Users: ✓ Enabled
 Match Users by Email: ❌ Disabled
 Case-insensitive Login Matching: ✓ Enabled
@@ -271,17 +271,17 @@ Default Groups: None
 Configuration:
   Provider Name: FakeIdP (rake)
   Client (application) ID: redmine-e2e
-  Authorization URL: http://127.0.0.1:3999/authorize
-  Token URL: http://127.0.0.1:3999/token
-  User Info URL: http://127.0.0.1:3999/userinfo
+  Authorization URL: http://127.0.0.1:3991/authorize
+  Token URL: http://127.0.0.1:3991/token
+  User Info URL: http://127.0.0.1:3991/userinfo
   Scope: openid email profile
-  Expected Issuer: http://127.0.0.1:3999
+  Expected Issuer: http://127.0.0.1:3991
   Expected Client ID (aud): redmine-e2e
-  JWKS URL: http://127.0.0.1:3999/jwks
+  JWKS URL: http://127.0.0.1:3991/jwks
   Redirect URI: Auto-generated
-  Logout URL: http://127.0.0.1:3999/logout
+  Logout URL: http://127.0.0.1:3991/logout
   Mapping Preset: generic
-  Login Field(s): name,preferred_username,sub,login,userPrincipalName
+  Login Field(s): preferred_username,sub,login,userPrincipalName
   Email Field(s): email,mail,userPrincipalName
   First Name Field(s): given_name,firstName,first_name,givenName
   Last Name Field(s): family_name,lastName,last_name,sn
@@ -299,7 +299,7 @@ OAuth SSO Plugin Status
 =======================
 Status: ✓ Enabled
 SSO-Only Mode: ❌ Disabled
-Auto-create Users: ✓ Enabled
+Auto-create Users: ❌ Disabled
 Update Existing Users: ✓ Enabled
 Match Users by Email: ❌ Disabled
 Case-insensitive Login Matching: ❌ Disabled
@@ -310,17 +310,17 @@ Default Groups: None
 Configuration:
   Provider Name: FakeIdP (rake)
   Client (application) ID: redmine-e2e
-  Authorization URL: http://127.0.0.1:3999/authorize
-  Token URL: http://127.0.0.1:3999/token
-  User Info URL: http://127.0.0.1:3999/userinfo
+  Authorization URL: http://127.0.0.1:3991/authorize
+  Token URL: http://127.0.0.1:3991/token
+  User Info URL: http://127.0.0.1:3991/userinfo
   Scope: openid email profile
-  Expected Issuer: http://127.0.0.1:3999
+  Expected Issuer: http://127.0.0.1:3991
   Expected Client ID (aud): redmine-e2e
-  JWKS URL: http://127.0.0.1:3999/jwks
+  JWKS URL: http://127.0.0.1:3991/jwks
   Redirect URI: Auto-generated
-  Logout URL: http://127.0.0.1:3999/logout
+  Logout URL: http://127.0.0.1:3991/logout
   Mapping Preset: generic
-  Login Field(s): name,preferred_username,sub,login,userPrincipalName
+  Login Field(s): preferred_username,sub,login,userPrincipalName
   Email Field(s): email,mail,userPrincipalName
   First Name Field(s): given_name,firstName,first_name,givenName
   Last Name Field(s): family_name,lastName,last_name,sn
@@ -338,7 +338,7 @@ OAuth SSO Plugin Status
 =======================
 Status: ✓ Enabled
 SSO-Only Mode: ❌ Disabled
-Auto-create Users: ✓ Enabled
+Auto-create Users: ❌ Disabled
 Update Existing Users: ✓ Enabled
 Match Users by Email: ❌ Disabled
 Case-insensitive Login Matching: ❌ Disabled
@@ -349,17 +349,17 @@ Default Groups: None
 Configuration:
   Provider Name: FakeIdP (rake)
   Client (application) ID: redmine-e2e
-  Authorization URL: http://127.0.0.1:3999/authorize
-  Token URL: http://127.0.0.1:3999/token
-  User Info URL: http://127.0.0.1:3999/userinfo
+  Authorization URL: http://127.0.0.1:3991/authorize
+  Token URL: http://127.0.0.1:3991/token
+  User Info URL: http://127.0.0.1:3991/userinfo
   Scope: openid email profile
-  Expected Issuer: http://127.0.0.1:3999
+  Expected Issuer: http://127.0.0.1:3991
   Expected Client ID (aud): redmine-e2e
-  JWKS URL: http://127.0.0.1:3999/jwks
+  JWKS URL: http://127.0.0.1:3991/jwks
   Redirect URI: Auto-generated
-  Logout URL: http://127.0.0.1:3999/logout
+  Logout URL: http://127.0.0.1:3991/logout
   Mapping Preset: generic
-  Login Field(s): name,preferred_username,sub,login,userPrincipalName
+  Login Field(s): preferred_username,sub,login,userPrincipalName
   Email Field(s): email,mail,userPrincipalName
   First Name Field(s): given_name,firstName,first_name,givenName
   Last Name Field(s): family_name,lastName,last_name,sn
@@ -377,7 +377,7 @@ OAuth SSO Plugin Status
 =======================
 Status: ✓ Enabled
 SSO-Only Mode: ❌ Disabled
-Auto-create Users: ✓ Enabled
+Auto-create Users: ❌ Disabled
 Update Existing Users: ✓ Enabled
 Match Users by Email: ❌ Disabled
 Case-insensitive Login Matching: ❌ Disabled
@@ -388,17 +388,17 @@ Default Groups: None
 Configuration:
   Provider Name: FakeIdP (rake)
   Client (application) ID: redmine-e2e
-  Authorization URL: http://127.0.0.1:3999/authorize
-  Token URL: http://127.0.0.1:3999/token
-  User Info URL: http://127.0.0.1:3999/userinfo
+  Authorization URL: http://127.0.0.1:3991/authorize
+  Token URL: http://127.0.0.1:3991/token
+  User Info URL: http://127.0.0.1:3991/userinfo
   Scope: openid email profile
-  Expected Issuer: http://127.0.0.1:3999
+  Expected Issuer: http://127.0.0.1:3991
   Expected Client ID (aud): redmine-e2e
-  JWKS URL: http://127.0.0.1:3999/jwks
+  JWKS URL: http://127.0.0.1:3991/jwks
   Redirect URI: Auto-generated
-  Logout URL: http://127.0.0.1:3999/logout
+  Logout URL: http://127.0.0.1:3991/logout
   Mapping Preset: generic
-  Login Field(s): name,preferred_username,sub,login,userPrincipalName
+  Login Field(s): preferred_username,sub,login,userPrincipalName
   Email Field(s): email,mail,userPrincipalName
   First Name Field(s): given_name,firstName,first_name,givenName
   Last Name Field(s): family_name,lastName,last_name,sn
@@ -409,6 +409,12 @@ OAuth endpoints:
 
 To disable OAuth SSO: rake redmine:bless_this_sso:disable
 
+$ LOGIN=outsider rake redmine:bless_this_sso:unlink   (exit 0)
+✓ 1 link(s) of 'outsider' removed; the next SSO login links the account again
+
+$ LOGIN=nobody rake redmine:bless_this_sso:unlink   (exit non-zero)
+ERROR: no user with the login 'nobody'. Usage: rake redmine:bless_this_sso:unlink LOGIN=jsmith
+
 $ rake redmine:bless_this_sso:disable   (exit 0)
 Disabling OAuth SSO...
 ✓ OAuth SSO disabled
@@ -416,7 +422,7 @@ OAuth SSO Plugin Status
 =======================
 Status: ❌ Disabled
 SSO-Only Mode: ❌ Disabled
-Auto-create Users: ✓ Enabled
+Auto-create Users: ❌ Disabled
 Update Existing Users: ✓ Enabled
 Match Users by Email: ❌ Disabled
 Case-insensitive Login Matching: ❌ Disabled
@@ -427,17 +433,17 @@ Default Groups: None
 Configuration:
   Provider Name: FakeIdP (rake)
   Client (application) ID: redmine-e2e
-  Authorization URL: http://127.0.0.1:3999/authorize
-  Token URL: http://127.0.0.1:3999/token
-  User Info URL: http://127.0.0.1:3999/userinfo
+  Authorization URL: http://127.0.0.1:3991/authorize
+  Token URL: http://127.0.0.1:3991/token
+  User Info URL: http://127.0.0.1:3991/userinfo
   Scope: openid email profile
-  Expected Issuer: http://127.0.0.1:3999
+  Expected Issuer: http://127.0.0.1:3991
   Expected Client ID (aud): redmine-e2e
-  JWKS URL: http://127.0.0.1:3999/jwks
+  JWKS URL: http://127.0.0.1:3991/jwks
   Redirect URI: Auto-generated
-  Logout URL: http://127.0.0.1:3999/logout
+  Logout URL: http://127.0.0.1:3991/logout
   Mapping Preset: generic
-  Login Field(s): name,preferred_username,sub,login,userPrincipalName
+  Login Field(s): preferred_username,sub,login,userPrincipalName
   Email Field(s): email,mail,userPrincipalName
   First Name Field(s): given_name,firstName,first_name,givenName
   Last Name Field(s): family_name,lastName,last_name,sn
@@ -456,7 +462,7 @@ OAuth SSO Plugin Status
 =======================
 Status: ✓ Enabled
 SSO-Only Mode: ❌ Disabled
-Auto-create Users: ✓ Enabled
+Auto-create Users: ❌ Disabled
 Update Existing Users: ✓ Enabled
 Match Users by Email: ❌ Disabled
 Case-insensitive Login Matching: ❌ Disabled
@@ -467,17 +473,17 @@ Default Groups: None
 Configuration:
   Provider Name: FakeIdP (rake)
   Client (application) ID: redmine-e2e
-  Authorization URL: http://127.0.0.1:3999/authorize
-  Token URL: http://127.0.0.1:3999/token
-  User Info URL: http://127.0.0.1:3999/userinfo
+  Authorization URL: http://127.0.0.1:3991/authorize
+  Token URL: http://127.0.0.1:3991/token
+  User Info URL: http://127.0.0.1:3991/userinfo
   Scope: openid email profile
-  Expected Issuer: http://127.0.0.1:3999
+  Expected Issuer: http://127.0.0.1:3991
   Expected Client ID (aud): redmine-e2e
-  JWKS URL: http://127.0.0.1:3999/jwks
+  JWKS URL: http://127.0.0.1:3991/jwks
   Redirect URI: Auto-generated
-  Logout URL: http://127.0.0.1:3999/logout
+  Logout URL: http://127.0.0.1:3991/logout
   Mapping Preset: generic
-  Login Field(s): name,preferred_username,sub,login,userPrincipalName
+  Login Field(s): preferred_username,sub,login,userPrincipalName
   Email Field(s): email,mail,userPrincipalName
   First Name Field(s): given_name,firstName,first_name,givenName
   Last Name Field(s): family_name,lastName,last_name,sn
@@ -510,10 +516,11 @@ Management tasks:
   rake redmine:bless_this_sso:disable_match_by_email         - Do not match by email
   rake redmine:bless_this_sso:enable_case_insensitive_login  - Ignore login casing when matching
   rake redmine:bless_this_sso:disable_case_insensitive_login - Require exact login casing
-  rake redmine:bless_this_sso:enable_bypass_twofa            - Skip Redmine MFA activation
-  rake redmine:bless_this_sso:disable_bypass_twofa           - Require Redmine MFA activation
+  rake redmine:bless_this_sso:enable_bypass_twofa            - Skip Redmine MFA
+  rake redmine:bless_this_sso:disable_bypass_twofa           - Ask for Redmine MFA
   rake redmine:bless_this_sso:enable_pkce                    - Use PKCE code challenge
   rake redmine:bless_this_sso:disable_pkce                   - Do not use PKCE
+  rake redmine:bless_this_sso:unlink LOGIN=<login>           - Remove a user's link to the provider
   rake redmine:bless_this_sso:reset                          - Reset configuration
 
 Discovery shortcuts (used with :configure):
@@ -534,7 +541,7 @@ General configuration variables:
 
 Discovery tuning and endpoint overrides:
   OAUTH_PROVIDER                          - Discovery preset (google, microsoft, casdoor, custom)
-  OAUTH_TENANT / OAUTH_MICROSOFT_TENANT   - Microsoft tenant ID or domain
+  OAUTH_TENANT / OAUTH_MICROSOFT_TENANT   - Microsoft tenant ID or domain (one tenant)
   OAUTH_BASE_URL / OAUTH_CASDOOR_BASE_URL - Base URL for Casdoor discovery
   OAUTH_DISCOVERY_URL                     - Explicit discovery document URL
   OAUTH_AUTHORIZE_URL                     - Authorization endpoint override
@@ -550,12 +557,12 @@ Mapping and provisioning options:
   OAUTH_EMAIL_FIELD            - Override email mapping
   OAUTH_FIRSTNAME_FIELD        - Override first name mapping
   OAUTH_LASTNAME_FIELD         - Override last name mapping
-  OAUTH_AUTO_CREATE            - Auto-create users (1 or 0)
+  OAUTH_AUTO_CREATE            - Auto-create users (1 or 0, default 0)
   OAUTH_UPDATE_EXISTING        - Update existing users (1 or 0)
-  OAUTH_MATCH_BY_EMAIL         - Match users by email when logins differ (1 or 0)
+  OAUTH_MATCH_BY_EMAIL         - Match users by verified email when logins differ (1 or 0)
   OAUTH_CASE_INSENSITIVE_LOGIN - Ignore login casing when matching users (1 or 0)
-  OAUTH_BYPASS_TWOFA           - Skip Redmine two-factor activation (1 or 0)
-  OAUTH_PKCE                   - Use PKCE code challenge (1 or 0)
+  OAUTH_BYPASS_TWOFA           - Skip Redmine two-factor authentication (1 or 0)
+  OAUTH_PKCE                   - Use PKCE code challenge (1 or 0, default 1)
 
 Example:
   bundle exec rake redmine:bless_this_sso:configure \

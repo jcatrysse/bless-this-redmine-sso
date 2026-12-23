@@ -1,14 +1,26 @@
 // Two things around Redmine's own security after an SSO login:
 // - "Bypass Redmine MFA": with core 2FA required for everyone, an SSO login
-//   skips the 2FA activation when the option is on, and gets it when off.
+//   skips the 2FA activation when the option is on, and gets it when off. A
+//   user who has 2FA is asked for the code when the option is off.
 // - Sudo mode (on by default in Redmine 7): a successful SSO login starts it,
 //   like a password login does (Jan, 2026-10-07). An admin who signed in
 //   through SSO, also one that only exists through SSO and has no password of
 //   its own, opens and saves sudo-protected pages without a password prompt.
 //   Sudo mode gives no rights: a non-admin is still refused.
+import crypto from 'node:crypto';
 import { e2e } from '../../.codex/e2e/lib.mjs';
 import { startIdp } from './_fake_idp.mjs';
 import { configure, rails, ssoLogin, loggedInAs, check, showAccount } from './_sso.mjs';
+
+const TOTP_KEY = 'JBSWY3DPEHPK3PXP';
+function totp() {
+  const bits = [...TOTP_KEY].map(c => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).join('');
+  const key = Buffer.from(bits.match(/.{8}/g).map(b => parseInt(b, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
+  const mac = crypto.createHmac('sha1', key).update(counter).digest();
+  return String((mac.readUInt32BE(mac[19] & 15) & 0x7fffffff) % 1000000).padStart(6, '0');
+}
 
 const idp = await startIdp();
 const t = await e2e('twofa_sudo');
@@ -32,6 +44,30 @@ try {
   check(t, (await t.page.locator('#sudo_password').count()) === 0, 'bypass off: the 2FA activation is not blocked by a password prompt (sudo started by the SSO login)');
   await t.shot('twofa-bypass-off', '2FA required, bypass off: core sends the SSO user to 2FA activation, which opens without a password prompt because the SSO login started sudo mode');
   rails(`Setting.twofa = '1'`);
+
+  // --- a user who has 2FA: the code is asked after the SSO login
+  rails(`User.find_by_login('manager').update!(twofa_scheme: 'totp', twofa_totp_key: '${TOTP_KEY}', twofa_totp_last_used_at: nil)`);
+  await t.anonymous();
+  await ssoLogin(t, 'manager', { start: '/login?back_url=' + encodeURIComponent(t.BASE + '/issues/1') });
+  check(t, new URL(t.page.url()).pathname === '/account/twofa/confirm', `bypass off: asked for the code (at ${t.page.url()})`);
+  check(t, (await loggedInAs(t.page)) === null, 'not signed in before the code');
+  await t.shot('twofa-code-asked', 'User with 2FA, bypass off: after the SSO login core asks for the code, nobody is signed in yet');
+  await t.page.fill('#twofa_code', '000000');
+  await t.page.click('#twofa_form input[type=submit]');
+  await t.settle();
+  check(t, (await loggedInAs(t.page)) === null, 'wrong code: not signed in');
+  await t.shot('twofa-code-wrong', 'A wrong code: core\'s message, still not signed in');
+  await t.page.fill('#twofa_code', totp());
+  await t.page.click('#twofa_form input[type=submit]');
+  await t.settle();
+  check(t, (await loggedInAs(t.page)) === 'manager' && new URL(t.page.url()).pathname === '/issues/1', `right code: signed in and back on the page (at ${t.page.url()})`);
+  await showAccount(t.page);
+  await t.shot('twofa-code-right', 'The right code: signed in as manager, on the page the login started from');
+  configure({ oauth_bypass_twofa: '1' });
+  await t.anonymous();
+  await ssoLogin(t, 'manager');
+  check(t, (await loggedInAs(t.page)) === 'manager', 'bypass on: no code asked');
+  rails(`User.find_by_login('manager').update!(twofa_scheme: nil, twofa_totp_key: nil, twofa_totp_last_used_at: nil)`);
 
   // --- sudo mode started by the SSO login: admin with a local password
   configure();
@@ -80,7 +116,8 @@ try {
   await t.go('/settings/plugin/bless_this_redmine_sso');
   check(t, new URL(t.page.url()).pathname === '/login', 'anonymous: settings ask to log in');
 } finally {
-  rails(`Setting.twofa = '1'; User.find_by_login('sso.newbie')&.update_column(:admin, false)`);
+  rails(`Setting.twofa = '1'; User.find_by_login('sso.newbie')&.update_column(:admin, false)
+         User.find_by_login('manager').update_columns(twofa_scheme: nil, twofa_totp_key: nil)`);
   configure();
   await idp.close();
   await t.done();

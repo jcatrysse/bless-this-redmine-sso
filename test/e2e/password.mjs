@@ -33,16 +33,16 @@ try {
   await t.go('/my/account');
   check(t, (await t.page.locator(CHANGE).count()) === 0, 'SSO account stays SSO after a password login');
 
-  // lost password for the SSO user's address: refused, no mail
+  // lost password for the SSO user's address: core's answer for every address, no mail
   await t.anonymous();
   const since = Date.now();
   await t.go('/account/lost_password');
   await t.page.fill('#mail', 'manager@example.net');
   await t.page.click('input[type=submit]');
   await t.settle();
-  check(t, (await t.page.locator('#flash_error').count()) === 1, 'lost password for an SSO user: refused');
+  check(t, (await t.page.locator('#flash_notice').count()) === 1, 'lost password for an SSO user: the same answer as for any address');
   check(t, !t.mails(since).some(m => m.body.includes('manager@example.net')), 'no recovery mail for the SSO user');
-  await t.shot('sso-user-lost-password-refused', 'Lost password for the SSO user\'s address: refused with core\'s message, no recovery mail sent');
+  await t.shot('sso-user-lost-password-refused', 'Lost password for the SSO user\'s address: the same answer as for any address, and no recovery mail sent');
 
   // users who never signed in through SSO keep local password management
   for (const who of ['reporter', 'outsider']) {

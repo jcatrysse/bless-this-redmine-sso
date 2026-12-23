@@ -1,6 +1,7 @@
 // SSO-only mode and the login button's states: plugin off (no button), on
 // (button), SSO-only (no password form, /login goes straight to the provider,
-// back_url kept), and enabled but not configured (a clear error, no loop).
+// back_url kept), and enabled but not configured (a clear error, no loop). A
+// refused login in SSO-only mode shows the reason and a way to try again.
 import { e2e } from '../../.codex/e2e/lib.mjs';
 import { startIdp, IDP } from './_fake_idp.mjs';
 import { configure, rails, ssoLogin, loggedInAs, check, showAccount } from './_sso.mjs';
@@ -44,6 +45,15 @@ try {
   check(t, (await loggedInAs(t.page)) === 'manager', 'SSO-only login as manager');
   await showAccount(t.page);
   await t.shot('sso-only-back-url', 'SSO-only login as manager returns to the project page it started from');
+
+  // a refused login: the reason stays on the page until the user tries again
+  await t.anonymous();
+  await ssoLogin(t, 'locked', { button: false });
+  check(t, new URL(t.page.url()).pathname === '/login', `SSO-only refusal stays in Redmine (at ${t.page.url()})`);
+  check(t, (await t.page.locator('#flash_error').count()) === 1 && (await t.page.locator('#username').count()) === 0, 'SSO-only refusal: the reason, and no password form');
+  await t.shot('sso-only-refused', 'SSO-only, locked user: the reason and a button to try again, no password form');
+  await t.page.click('#oauth-login-submit');
+  await t.page.waitForURL(u => u.href.startsWith(IDP), { timeout: 15000 });
 
   // the password form is not reachable, and a POST with a valid password does not log in
   await t.anonymous();

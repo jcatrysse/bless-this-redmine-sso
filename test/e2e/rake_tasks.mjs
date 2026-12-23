@@ -1,7 +1,7 @@
 // The plugin's rake tasks (redmine:bless_this_sso:*) against the running
 // instance's database, with their effect checked in the browser: configure
 // from OpenID discovery, status, enable/disable, SSO-only on/off, the flag
-// toggles, test, help, reset. The output of each task goes to
+// toggles, unlink, test, help, reset. The output of each task goes to
 // docs/e2e/rake_tasks-output.txt.
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
@@ -70,6 +70,11 @@ try {
     await rake(on); check(t, flag(key) === '"1"', `${on} stores 1 (got ${flag(key)})`);
     await rake(off); check(t, ['nil', '"0"'].includes(flag(key)), `${off} turns it off (got ${flag(key)})`);
   }
+
+  rails(`SsoIdentity.unlink('outsider'); SsoIdentity.create!(user: User.find_by_login('outsider'), issuer: '${IDP}', subject: 'sub-outsider')`);
+  check(t, /1 link/.test((await rake('unlink', { LOGIN: 'outsider' })).out), 'unlink removes the link');
+  check(t, rails(`puts User.find_by_login('outsider').sso_identities.count`) === '0', 'no link left');
+  check(t, !(await rake('unlink', { LOGIN: 'nobody' })).ok, 'unlink fails for an unknown login');
 
   await rake('disable');
   check(t, flag('oauth_enabled') === 'nil', 'disable removes oauth_enabled');

@@ -20,6 +20,7 @@ try {
   await t.settle();
   check(t, new URL(t.page.url()).pathname === SETTINGS, 'menu item opens the plugin settings');
   await t.shot('page', 'Plugin settings page as admin', { full: true });
+  check(t, (await t.page.locator('#errorExplanation').count()) === 0, 'SSO off: no list of problems');
 
   // SSO-only warning appears with the checkbox
   await t.page.check('#oauth_sso_only_checkbox');
@@ -69,6 +70,31 @@ try {
   await t.go('/login');
   check(t, (await t.page.locator('#oauth-login-submit').inputValue()).includes('FakeIdP saved'), 'login button uses the saved provider name');
   await t.shot('login-button-after-save', 'Login page after saving: the button carries the saved provider name');
+
+  // the stored secret is not sent to the browser; an empty field keeps it
+  await t.login('admin');
+  await t.go(SETTINGS);
+  check(t, (await t.page.inputValue('#settings_oauth_client_secret')) === '' && !(await t.page.content()).includes('e2e-client-secret'), 'the stored secret is not in the page');
+  await t.page.locator('#settings_oauth_client_secret').scrollIntoViewIfNeeded();
+  await t.shot('secret-not-shown', 'The stored client secret is not shown; the hint says that leaving the field empty keeps it', { full: false });
+  await t.page.click('form[action*="settings/plugin"] input[type=submit]');
+  await t.settle();
+  await t.sudo();
+  check(t, rails(`puts Setting.plugin_bless_this_redmine_sso['oauth_client_secret']`) === 'e2e-client-secret', 'saving with an empty secret keeps the stored one');
+
+  // settings that make every login fail are listed, with what to change
+  await t.page.fill('#settings_oauth_expected_issuer', 'https://login.microsoftonline.com/common/v2.0');
+  await t.page.fill('#settings_oauth_token_url', 'http://id.example.net/token');
+  await t.page.click('form[action*="settings/plugin"] input[type=submit]');
+  await t.settle();
+  await t.sudo();
+  check(t, (await t.page.locator('#errorExplanation li').count()) === 2, `two problems listed (${await t.page.locator('#errorExplanation').textContent().catch(() => 'none')})`);
+  await t.shot('problems-listed', 'Saved with a Microsoft issuer for every tenant and a token URL without https: the page says what to correct', { full: false });
+  await t.anonymous();
+  await t.go('/login');
+  await t.page.click('#oauth-login-submit');
+  await t.settle();
+  check(t, new URL(t.page.url()).pathname === '/login' && (await t.page.locator('#flash_error').count()) === 1, 'no login with those settings');
 
   // refusals: settings page and discovery endpoint are admin only
   for (const who of ['manager', 'reporter', 'outsider']) {

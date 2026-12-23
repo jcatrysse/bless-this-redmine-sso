@@ -142,9 +142,6 @@ class OauthController < ApplicationController
               flash[:error] = ERB::Util.h(user.errors.full_messages.join(', '))
               redirect_to signin_path
             elsif user&.active?
-              # Log the user in
-              user.last_login_on = Time.now
-              user.save!
               back_url = session.delete(:oauth_back_url)
               redirect_target = back_url && validate_back_url(back_url)
               bypass_twofa = %w[1 true].include?(settings['oauth_bypass_twofa'].to_s.downcase)
@@ -152,6 +149,9 @@ class OauthController < ApplicationController
                 start_twofa_confirmation(user, redirect_target)
                 return
               end
+              # Log the user in
+              user.last_login_on = Time.now
+              user.save!
               self.logged_user = user
               # The provider login counts as re-authentication, like a
               # password login in core: start sudo mode (Jan, 2026-10-07).

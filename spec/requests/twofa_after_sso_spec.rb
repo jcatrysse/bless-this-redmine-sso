@@ -20,6 +20,7 @@ RSpec.describe 'Two-factor authentication after an SSO login', type: :request do
     user
   end
   let(:bypass) { '0' }
+  let(:new_name) { 'Renamed' }
   let(:new_mail) { "new.#{user.login}@example.net" }
 
   before do
@@ -47,7 +48,7 @@ RSpec.describe 'Two-factor authentication after an SSO login', type: :request do
                          'exp' => Time.now.to_i + 300 }, secret, 'HS256')
     allow_any_instance_of(OauthController).to receive(:exchange_code_for_token).and_return('access_token' => 'at', 'id_token' => token)
     allow_any_instance_of(OauthController).to receive(:get_user_info).and_return(
-      'sub' => subject, 'preferred_username' => user.login, 'given_name' => 'Renamed', 'email' => new_mail
+      'sub' => subject, 'preferred_username' => user.login, 'given_name' => new_name, 'email' => new_mail
     )
     get '/oauth/callback', params: { state: query['state'], code: 'code' }
   end
@@ -78,19 +79,20 @@ RSpec.describe 'Two-factor authentication after an SSO login', type: :request do
 
   def account
     found = User.find(user.id)
-    [found.firstname, found.mail, found.bless_this_sso_user?, SsoIdentity.where(user_id: user.id).pluck(:subject)]
+    [found.firstname, found.mail, found.bless_this_sso_user?, SsoIdentity.where(user_id: user.id).pluck(:subject),
+     found.last_login_on.present?]
   end
 
   it 'changes the account only when the code is right' do
     before = account
-    expect(before).to eq(['Two', "#{user.login}@example.net", false, []])
+    expect(before).to eq(['Two', "#{user.login}@example.net", false, [], false])
     sso_login
     expect(account).to eq(before)
     post '/account/twofa', params: { twofa_code: 'wrong' }
     expect(account).to eq(before)
     post '/account/twofa', params: { twofa_code: ROTP::TOTP.new(totp_key).now }
     expect(signed_in?).to be(true)
-    expect(account).to eq(['Renamed', new_mail, true, [user.login]])
+    expect(account).to eq(['Renamed', new_mail, true, [user.login], true])
   end
 
   it 'forgets an SSO login that stopped at the code when the user signs in with a password' do
@@ -99,7 +101,7 @@ RSpec.describe 'Two-factor authentication after an SSO login', type: :request do
     post '/login', params: { username: user.login, password: 'Passw0rd!Passw0rd' }
     post '/account/twofa', params: { twofa_code: ROTP::TOTP.new(totp_key).now }
     expect(signed_in?).to be(true)
-    expect(account).to eq(before)
+    expect(account.first(4)).to eq(before.first(4))
   end
 
   it 'does not ask for the code when the account has another identity' do
@@ -117,6 +119,18 @@ RSpec.describe 'Two-factor authentication after an SSO login', type: :request do
     expect(flash[:error]).to eq(I18n.t('bless_this_redmine_sso.flash_identity_conflict'))
     expect(signed_in?).to be(false)
     expect(account.first).to eq('Two')
+  end
+
+  context 'when the profile is not valid' do
+    let(:new_name) { 'x' * 300 }
+
+    it 'takes over nothing of it' do
+      sso_login
+      post '/account/twofa', params: { twofa_code: ROTP::TOTP.new(totp_key).now }
+      expect(response).to redirect_to('/login')
+      expect(signed_in?).to be(false)
+      expect(account.first(3)).to eq(['Two', "#{user.login}@example.net", false])
+    end
   end
 
   context 'when the bypass is on' do

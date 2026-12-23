@@ -46,11 +46,7 @@ module BlessThisRedmineSso
           updated = true
         end
         if profile[:mail].present? && !mail.casecmp?(profile[:mail])
-          if email_address
-            email_address.update(address: profile[:mail])
-          else
-            build_email_address(address: profile[:mail])
-          end
+          self.mail = profile[:mail]
           updated = true
         end
         (profile[:custom_fields] || {}).each do |cf_id, value|

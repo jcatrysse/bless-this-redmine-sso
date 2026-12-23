@@ -63,6 +63,7 @@ module BlessThisRedmineSso
           elsif !user.update_from_sso(pending[:profile])
             refuse_sso_login ERB::Util.h(user.errors.full_messages.join(', '))
           else
+            user.update_last_login_on!
             user.mark_as_bless_this_sso_user!
             super
           end

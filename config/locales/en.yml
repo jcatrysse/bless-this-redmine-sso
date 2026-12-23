@@ -5,6 +5,7 @@ en:
     label_configuration_problems: "SSO logins are refused until this is corrected:"
     problem_setting_missing: "%{setting}: not filled in"
     problem_issuer_tenant: "%{setting}: use the ID of one Microsoft tenant, not 'common', 'organizations', 'consumers' or a domain name"
+    problem_insecure_url: "%{setting}: must start with https://"
     label_enable_oauth_sso: "Enable OAuth SSO"
     warning_sso_only: "Warning: SSO-Only Mode"
     warning_sso_only_tip_html: "<strong>Enabling SSO-Only mode will disable the standard username/password login form.</strong><br>If you cannot log in through your OAuth provider, you can disable this setting via rake command:"

@@ -143,8 +143,8 @@ namespace :redmine do
 
       manual_defaults = {
         'oauth_authorize_url' => 'http://localhost:8082/login/oauth/authorize',
-        'oauth_token_url' => 'http://casdoor_app:8000/api/login/oauth/access_token',
-        'oauth_userinfo_url' => 'http://casdoor_app:8000/api/get-account',
+        'oauth_token_url' => 'http://localhost:8082/api/login/oauth/access_token',
+        'oauth_userinfo_url' => 'http://localhost:8082/api/userinfo',
         'oauth_logout_url' => '',
         'oauth_scope' => 'openid email profile',
         'oauth_expected_issuer' => '',

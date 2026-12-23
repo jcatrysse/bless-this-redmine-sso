@@ -168,4 +168,29 @@ RSpec.describe OauthController, type: :controller do
       end
     end
   end
+
+  describe 'the provider addresses' do
+    { 'oauth_token_url' => :label_token_url, 'oauth_userinfo_url' => :label_userinfo_url, 'oauth_jwks_url' => :label_jwks_url }
+      .each do |setting, label|
+        it "need https: #{setting}" do
+          settings[setting] = 'http://id.example.com/path'
+          Setting.plugin_bless_this_redmine_sso = settings
+          get :authorize
+          expect(response).to redirect_to(signin_path)
+          expect(BlessThisRedmineSso::Connection.problems(settings)).to eq([message(:problem_insecure_url, setting: message(label))])
+
+          settings[setting] = 'http://localhost:8082/path'
+          expect(BlessThisRedmineSso::Connection.problems(settings)).to be_empty
+        end
+      end
+
+    it 'are not contacted without https' do
+      settings.merge!('oauth_token_url' => 'http://id.example.com/token', 'oauth_userinfo_url' => 'http://id.example.com/me')
+      Setting.plugin_bless_this_redmine_sso = settings
+      expect(Net::HTTP).not_to receive(:new)
+      expect { controller.send(:exchange_code_for_token, 'code') }.to raise_error(/not an https/)
+      expect { controller.send(:get_user_info, 'at') }.to raise_error(/not an https/)
+      expect { controller.send(:load_jwks_keys, 'http://id.example.com/jwks') }.to raise_error(/not an https/)
+    end
+  end
 end

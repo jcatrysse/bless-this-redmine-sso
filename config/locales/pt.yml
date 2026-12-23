@@ -5,6 +5,7 @@ pt:
     label_configuration_problems: "Os logins SSO são recusados até que isto seja corrigido:"
     problem_setting_missing: "%{setting}: não preenchido"
     problem_issuer_tenant: "%{setting}: use o ID de um único tenant Microsoft, não 'common', 'organizations', 'consumers' ou um nome de domínio"
+    problem_insecure_url: "%{setting}: deve começar com https://"
     label_enable_oauth_sso: "Ativar OAuth SSO"
     warning_sso_only: "Aviso: modo apenas SSO"
     warning_sso_only_tip_html: "<strong>Ativar o modo apenas SSO desativará o formulário de login padrão com usuário e senha.</strong><br>Se você não puder entrar através do seu provedor OAuth, desative essa configuração com o comando rake:" 

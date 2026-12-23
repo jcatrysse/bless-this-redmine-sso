@@ -30,6 +30,7 @@ module BlessThisRedmineSso
     MULTI_TENANT = %w[common organizations consumers].freeze
     DESIRED_SCOPES = %w[openid email profile offline_access].freeze
 
+    LOCAL_HOSTS = %w[localhost 127.0.0.1 ::1].freeze
     TENANT_REQUIRED = "Microsoft tenant is required (ID or domain, not 'common', 'organizations' or 'consumers')"
 
     PROVIDERS = {
@@ -89,6 +90,7 @@ module BlessThisRedmineSso
 
         url = build_discovery_url(provider_info, discovery_url, options)
         raise Error, 'Discovery URL is required' if url.blank?
+        raise Error, 'Discovery URL must be a valid https:// address' unless secure_url?(url)
 
         metadata = fetch_metadata(url)
 
@@ -106,6 +108,16 @@ module BlessThisRedmineSso
           provider: provider_key,
           metadata: metadata
         }
+      end
+
+      # https, or plain http to this machine only.
+      def secure_url?(url)
+        uri = URI.parse(url.to_s.strip)
+        return false if uri.hostname.to_s.empty?
+
+        uri.scheme == 'https' || (uri.scheme == 'http' && LOCAL_HOSTS.include?(uri.hostname.downcase))
+      rescue URI::InvalidURIError
+        false
       end
 
       # The one tenant that was asked for, nil when it is empty or stands for many.

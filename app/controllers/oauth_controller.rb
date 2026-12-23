@@ -8,6 +8,7 @@ require 'openssl'
 
 class OauthController < ApplicationController
   class IdTokenValidationError < StandardError; end
+  class InsecureUrlError < StandardError; end
   # Allow OAuth endpoints to be accessed without prior Redmine login
   skip_before_action :check_if_login_required, only: %i[authorize callback], raise: false
   before_action :require_admin, only: :discover if respond_to?(:before_action)
@@ -183,13 +184,19 @@ class OauthController < ApplicationController
     BlessThisRedmineSso::Connection.problems(settings).empty?
   end
 
+  def secure_uri(url)
+    raise InsecureUrlError, "#{url} is not an https:// address" unless BlessThisRedmineSso::Discovery.secure_url?(url)
+
+    URI(url.strip)
+  end
+
   def exchange_code_for_token(code)
     require 'net/http'
     require 'uri'
     require 'json'
 
     settings = Setting.plugin_bless_this_redmine_sso
-    uri = URI(settings['oauth_token_url'])
+    uri = secure_uri(settings['oauth_token_url'])
 
     redirect_uri = settings['oauth_redirect_uri'].presence || "#{request.base_url}/oauth/callback"
 
@@ -348,7 +355,7 @@ class OauthController < ApplicationController
     require 'uri'
     require 'json'
 
-    uri = URI.parse(jwks_url)
+    uri = secure_uri(jwks_url)
     http = Net::HTTP.new(uri.host, uri.port)
     http.use_ssl = (uri.scheme == 'https')
     http.open_timeout = 5
@@ -387,7 +394,7 @@ class OauthController < ApplicationController
     require 'json'
 
     settings = Setting.plugin_bless_this_redmine_sso
-    uri = URI(settings['oauth_userinfo_url'])
+    uri = secure_uri(settings['oauth_userinfo_url'])
     
     http = Net::HTTP.new(uri.host, uri.port)
     http.use_ssl = (uri.scheme == 'https')

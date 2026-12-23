@@ -22,6 +22,18 @@ RSpec.describe BlessThisRedmineSso::Discovery do
     response
   end
 
+  describe '.secure_url?' do
+    it 'accepts https, and http to this machine' do
+      ['https://id.example.com/token', 'http://localhost:8082/token', 'http://127.0.0.1:3999/token', 'http://[::1]/token']
+        .each { |url| expect(described_class.secure_url?(url)).to be(true), url }
+    end
+
+    it 'refuses everything else' do
+      ['http://id.example.com/token', 'http://localhost.example.com/', 'http://localhost@id.example.com/', 'ftp://localhost/',
+       'https://', 'id.example.com', '', nil, 'not a url'].each { |url| expect(described_class.secure_url?(url)).to be(false), url.inspect }
+    end
+  end
+
   describe '.discover' do
     it 'loads Google metadata via discovery and maps endpoints' do
       metadata = {
@@ -81,6 +93,16 @@ RSpec.describe BlessThisRedmineSso::Discovery do
             .to raise_error(described_class::Error, /tenant is required/)
         end
       end
+    end
+
+    it 'only loads the discovery document over https or from this machine' do
+      stub_response({ 'authorization_endpoint' => 'https://id.example.com/authorize',
+                      'token_endpoint' => 'https://id.example.com/token' }.to_json)
+
+      expect { described_class.discover(discovery_url: 'http://id.example.com/.well-known/openid-configuration') }
+        .to raise_error(described_class::Error, %r{https://})
+      expect(described_class.discover(discovery_url: 'http://localhost:8082/.well-known/openid-configuration')[:settings])
+        .to include('oauth_token_url' => 'https://id.example.com/token')
     end
 
     it 'returns warnings when discovery omits optional endpoints' do

@@ -17,6 +17,13 @@ module BlessThisRedmineSso
       'oauth_expected_issuer' => :label_expected_issuer
     }.freeze
 
+    # The client secret and the tokens go to these, the keys come from them.
+    TLS_SETTINGS = {
+      'oauth_token_url' => :label_token_url,
+      'oauth_userinfo_url' => :label_userinfo_url,
+      'oauth_jwks_url' => :label_jwks_url
+    }.freeze
+
     # Issuers of Microsoft Entra ID (v2.0, the national clouds and v1.0); the
     # first path segment is the tenant.
     ENTRA_ISSUER = %r{\Ahttps://(?:login\.microsoftonline\.com|login\.microsoftonline\.us|login\.partner\.microsoftonline\.cn|sts\.windows\.net)/([^/]*)}i
@@ -29,7 +36,8 @@ module BlessThisRedmineSso
         problems = missing.map { |_key, label| problem(:problem_setting_missing, label) }
         issuer = settings['oauth_expected_issuer']
         problems << problem(:problem_issuer_tenant, :label_expected_issuer) if issuer.present? && !valid_issuer?(issuer)
-        problems
+        insecure = TLS_SETTINGS.select { |key, _label| settings[key].present? && !Discovery.secure_url?(settings[key]) }
+        problems + insecure.map { |_key, label| problem(:problem_insecure_url, label) }
       end
 
       # Every tenant shares the keys of Entra ID, so its issuer has to name one

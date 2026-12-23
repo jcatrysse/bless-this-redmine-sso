@@ -8,7 +8,8 @@ A comprehensive OAuth/OpenID Connect SSO plugin for Redmine that supports any OA
 - **Flexible Authentication**: Optional SSO-only mode or hybrid with username/password
 - **User Provisioning**: Automatic user creation from OAuth provider data
 - **Admin Configuration**: Easy setup through Redmine's admin interface
-- **Security Features**: State parameter validation, secure token handling
+- **Security Features**: Signed ID token bound to the login attempt (issuer, audience, nonce, expiry), PKCE, endpoints over https only
+- **Linked Accounts**: An account belongs to one identity at the provider, whatever its login or address becomes
 - **MFA Bypass**: SSO logins skip Redmine's MFA prompts (configurable)
 - **Provider Examples**: Pre-configured examples for popular providers
 
@@ -45,22 +46,22 @@ A comprehensive OAuth/OpenID Connect SSO plugin for Redmine that supports any OA
 3. Review or adjust the provider settings below the wizard:
    - **Provider Name**: Display name for your OAuth provider
    - **Client (application) ID**: OAuth application client identifier (called "Application (client) ID" in Microsoft Azure AD)
-   - **Client Secret**: OAuth application client secret
+   - **Client Secret**: OAuth application client secret. A stored secret is not shown; leave the field empty to keep it. It can also come from [`config/configuration.yml`](#client-secret-in-configurationyml)
    - **Authorization URL**: OAuth authorization endpoint
-   - **Token URL**: OAuth token exchange endpoint
-   - **User Info URL**: Endpoint to retrieve user information
+   - **Token URL**: OAuth token exchange endpoint (https, except on localhost)
+   - **User Info URL**: Endpoint to retrieve user information (https, except on localhost)
    - **Scope**: OAuth scopes (e.g., "openid email profile")
-   - **Expected issuer**: OpenID Connect issuer URL that must match the `id_token` (leave blank to skip issuer verification)
+   - **Expected issuer**: OpenID Connect issuer URL that must match the `id_token`. Required. For Microsoft it contains the ID of your own tenant
    - **Expected client ID**: Optional audience override for the `id_token` (defaults to the OAuth client ID)
-   - **JWKS URL**: Public JSON Web Key Set endpoint required to validate RS256-signed ID tokens
+   - **JWKS URL**: Public JSON Web Key Set endpoint required to validate RS256-signed ID tokens (https, except on localhost)
    - **Redirect URI**: Leave empty to auto-generate
 
    Any custom fields defined for Redmine users will appear below with a field to map OAuth keys. Provide a comma-separated list of keys for each custom field; leave blank to ignore it.
-    - **Auto-create Users**: Automatically create Redmine accounts for new OAuth logins
+    - **Auto-create Users**: Automatically create Redmine accounts for new OAuth logins (disabled by default)
     - **Update Existing Users**: Synchronize name, email, and mapped custom fields on each OAuth login (enabled by default)
-    - **Match Users by Email**: Allow linking to existing accounts when emails match but logins differ (disabled by default)
+    - **Match Users by Email**: Allow linking to existing accounts when emails match but logins differ (disabled by default). Only the address in the `email` claim counts, and only when the provider sends `email_verified: true`
     - **Case-insensitive Login Matching**: Treat OAuth usernames as matching existing logins even when casing differs (enabled by default; disable to require an exact match)
-    - **Bypass Redmine MFA**: Skip Redmine's MFA activation for SSO logins
+    - **Bypass Redmine MFA**: Skip Redmine's two-factor authentication for SSO logins, see [Two-Factor Authentication](#two-factor-authentication)
     - **Default Group IDs**: Comma-separated list of group IDs added to new users
     - **Logout URL**: Optional provider logout endpoint, offered as an "SSO Logout" link on the login page (signing out of Redmine does not end the provider session)
 
@@ -104,7 +105,7 @@ bundle exec rake redmine:bless_this_sso:configure \
 Discovery options:
 
 - `OAUTH_PROVIDER` - choose `google`, `microsoft`, or `casdoor` to use the built-in presets (`custom` or empty skips discovery).
-- `OAUTH_TENANT` / `OAUTH_MICROSOFT_TENANT` - Microsoft tenant ID or `common`.
+- `OAUTH_TENANT` / `OAUTH_MICROSOFT_TENANT` - your Microsoft tenant, as ID or domain. Discovery turns a domain into the ID; `common`, `organizations` and `consumers` are refused because they stand for every tenant.
 - `OAUTH_BASE_URL` / `OAUTH_CASDOOR_BASE_URL` - Casdoor base URL (e.g. `door.casdoor.com` or `https://door.example.com`).
 - `OAUTH_DISCOVERY_URL` - override the well-known metadata endpoint for any provider.
 
@@ -131,7 +132,7 @@ All specs live inside the plugin's `spec/` directory and require the Rails test 
 - `OAUTH_CASE_INSENSITIVE_LOGIN` - set to `1` (default) or `0` to control case-insensitive login matching.
 - `OAUTH_DEFAULT_GROUPS` - comma-separated Redmine group IDs assigned to new users.
 - `OAUTH_REDIRECT_URI` - force a specific callback URL (leave blank to auto-generate).
-- `OAUTH_EXPECTED_ISSUER`, `OAUTH_EXPECTED_CLIENT_ID`, `OAUTH_JWKS_URL` - tighten ID token validation.
+- `OAUTH_EXPECTED_ISSUER` (required; discovery fills it), `OAUTH_EXPECTED_CLIENT_ID`, `OAUTH_JWKS_URL` - ID token validation.
 - `OAUTH_AUTHORIZE_URL`, `OAUTH_TOKEN_URL`, `OAUTH_USERINFO_URL`, `OAUTH_LOGOUT_URL` - explicit endpoint overrides that replace discovery results.
 
 #### Management tasks
@@ -156,9 +157,12 @@ bundle exec rake redmine:bless_this_sso:disable_case_insensitive_login
 bundle exec rake redmine:bless_this_sso:enable_bypass_twofa
 bundle exec rake redmine:bless_this_sso:disable_bypass_twofa
 
-# Optional PKCE support
+# PKCE (on by default for new installations)
 bundle exec rake redmine:bless_this_sso:enable_pkce
 bundle exec rake redmine:bless_this_sso:disable_pkce
+
+# Remove the link between an account and its identity at the provider
+bundle exec rake redmine:bless_this_sso:unlink LOGIN=jsmith
 
 # Basic validation helpers
 bundle exec rake redmine:bless_this_sso:test
@@ -175,18 +179,29 @@ bundle exec rake redmine:bless_this_sso:help
 
 ### ID Token Validation
 
-When the OAuth provider returns an `id_token`, the plugin verifies the signature and the OpenID Connect claims using the [`jwt`](https://github.com/jwt/ruby-jwt) library. HMAC-signed tokens (`HS256`, `HS384`, `HS512`) are validated with the configured OAuth client secret, while RSA-signed tokens (`RS256`) are checked against the public keys served by the **JWKS URL** (or `OAUTH_JWKS_URL`) setting. When provided, the **Expected issuer** and **Expected client ID** settings must match the `iss` and `aud` claims and can also be set through the `OAUTH_EXPECTED_ISSUER` and `OAUTH_EXPECTED_CLIENT_ID` environment variables; leave them blank to skip those specific checks. If any validation step fails, the login is aborted and the user is shown an error describing the validation issue.
+The provider has to return an `id_token`. The plugin verifies the signature and the OpenID Connect claims using the [`jwt`](https://github.com/jwt/ruby-jwt) library. HMAC-signed tokens (`HS256`, `HS384`, `HS512`) are validated with the configured OAuth client secret, while RSA-signed tokens (`RS256`) are checked against the public keys served by the **JWKS URL** (or `OAUTH_JWKS_URL`) setting. With a **JWKS URL** configured, only `RS256` is accepted.
+
+The claims are checked as follows:
+
+- `iss` equals the **Expected issuer** (`OAUTH_EXPECTED_ISSUER`), which is required.
+- `aud` equals the **Expected client ID** (`OAUTH_EXPECTED_CLIENT_ID`), or the client ID when that is empty.
+- `exp` and `sub` are present and the token has not expired.
+- `nonce` is the one of this login attempt.
+- For Microsoft, `tid` is the tenant in the expected issuer and `oid` is present.
+- The user info is about the same `sub` (or, where the endpoint calls it `id`, the same `id`) as the `id_token`.
+
+If any validation step fails, the login is aborted and the user is shown an error describing the validation issue.
 
 ## Supported Providers
 
 ### Casdoor
 ```
 Authorization URL: http://localhost:8082/login/oauth/authorize
-Token URL: http://casdoor_app:8000/api/login/oauth/access_token
-Expected issuer: http://casdoor_app:8000
-JWKS URL: http://casdoor_app:8000/.well-known/jwks.json
-User Info URL: http://casdoor_app:8000/api/get-account
-Logout URL (optional): http://casdoor_app:8000/logout
+Token URL: http://localhost:8082/api/login/oauth/access_token
+Expected issuer: http://localhost:8082
+JWKS URL: http://localhost:8082/.well-known/jwks
+User Info URL: http://localhost:8082/api/userinfo
+Logout URL (optional): http://localhost:8082/logout
 Expected client ID: redmine-client-id
 Scope: openid email profile
 ```
@@ -197,7 +212,7 @@ Authorization URL: https://accounts.google.com/o/oauth2/v2/auth
 Token URL: https://oauth2.googleapis.com/token
 Expected issuer: https://accounts.google.com
 JWKS URL: https://www.googleapis.com/oauth2/v3/certs
-User Info URL: https://www.googleapis.com/oauth2/v2/userinfo
+User Info URL: https://openidconnect.googleapis.com/v1/userinfo
 Logout URL (optional): https://accounts.google.com/logout
 Expected client ID: your-google-client-id
 Scope: openid email profile
@@ -209,13 +224,13 @@ Authorization URL: https://login.microsoftonline.com/{tenant}/oauth2/v2.0/author
 Token URL: https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token
 Expected issuer: https://login.microsoftonline.com/{tenant}/v2.0
 JWKS URL: https://login.microsoftonline.com/{tenant}/discovery/v2.0/keys
-User Info URL: https://graph.microsoft.com/v1.0/me or https://graph.microsoft.com/oidc/userinfo
+User Info URL: https://graph.microsoft.com/v1.0/me
 Logout URL (optional): https://login.microsoftonline.com/{tenant}/oauth2/v2.0/logout
 Expected client ID: your-azure-client-id
 Scope: openid email profile User.Read
 ```
 
-> Hint: replace `{tenant}` with your tenant ID or `common` for multi-tenant apps.
+> Replace `{tenant}` with the ID (GUID) of your own tenant. `common`, `organizations` and `consumers` stand for accounts of every tenant and are refused as expected issuer; register the application as single tenant. The Graph URL returns `userPrincipalName`, which the Microsoft mapping uses as login; `https://graph.microsoft.com/oidc/userinfo` does not.
 
 Microsoft Azure AD requires the `User.Read` scope and administrator consent in the app registration so the plugin can access user information.
 
@@ -255,7 +270,7 @@ through SSO restarts it.
 
 ## Two-Factor Authentication
 
-SSO logins bypass Redmine's built-in MFA activation flow. The **Bypass Redmine MFA** option appears under the User Provisioning settings. To require Redmine MFA after SSO, disable this option in the UI or run `rake redmine:bless_this_sso:disable_bypass_twofa` (or set `OAUTH_BYPASS_TWOFA=0` when using the `configure` task).
+With **Bypass Redmine MFA** on (the default, under the User Provisioning settings), an SSO login does not ask for Redmine's own two-factor authentication: leave it on when the provider already asks for a second factor. With the option off, a user who has two-factor authentication in Redmine gets Redmine's page for the code after the SSO login and is signed in only with a valid code, as after a password login; where Redmine requires it and the user has none, Redmine asks to activate it. To switch it off, use the settings page or run `rake redmine:bless_this_sso:disable_bypass_twofa` (or set `OAUTH_BYPASS_TWOFA=0` when using the `configure` task).
 
 ## Logout Flow
 
@@ -265,15 +280,53 @@ provider stays, so the next SSO login goes through without asking for credential
 If a **Logout URL** is configured, the login page shows an extra **SSO Logout** link to it, for
 users who also want to end their session with the provider.
 
+## Linked accounts
+
+At the first SSO login the account is looked up by login (or by verified email, when that option
+is on) and linked to the identity in the `id_token`: the issuer and the `sub`, or for Microsoft
+the tenant and the object ID (`oid`), which is the same for every application of the tenant. From
+then on the link decides:
+
+- a user whose login or address changes at the provider keeps the same Redmine account;
+- another identity with the same login or address is refused, also when auto-create is on.
+
+Existing accounts, administrators included, are linked the same way at their first SSO login after
+the update. Every new link is one line in the Redmine log, `SSO user linked: ...` or
+`SSO admin linked: ...`, so the links of administrators are easy to review.
+
+To let an account link again, for example when somebody got a new account at the provider, remove
+the old link; the next SSO login with that login makes the new one:
+
+```bash
+bundle exec rake redmine:bless_this_sso:unlink LOGIN=jsmith RAILS_ENV=production
+```
+
+A link belongs to one issuer. After a change of the **Expected issuer** (another provider or
+tenant) every account is linked again at its next login; the old links stay in the table
+`sso_identities` and count again when the old issuer comes back. Deleting a user deletes the links.
+
+## Client secret in configuration.yml
+
+The client secret can be kept out of the database, in Redmine's `config/configuration.yml`:
+
+```yaml
+production:
+  bless_this_sso_client_secret: your-client-secret
+```
+
+It then goes before the value on the settings page, which shows that it is set there. A secret
+that was saved in the settings before stays in the database: make a new secret at the provider
+for the file, and withdraw the old one.
+
 ## User Mapping
 
-The plugin maps OAuth user data to Redmine fields using configurable lists of JSON keys. In the plugin settings you can define comma-separated lists for each field; the first non-blank value found in the user info response is used.
+The plugin maps OAuth user data to Redmine fields using configurable lists of JSON keys. In the plugin settings you can define comma-separated lists for each field; the first non-blank value found in the user info response is used. When none of the login fields is in the response, the login of an account that is not linked yet is refused. The key `name` is not accepted as login field: a display name is not unique and users can often change it themselves.
 
 A preset dropdown is available to load default mappings for common providers (Generic OpenID, Microsoft Azure AD, Google, Casdoor). After selecting a preset you can still adjust the fields manually. To see which keys your provider returns and how they resolve, run `rake redmine:bless_this_sso:validate_flow`.
 
 The following settings are available (defaults shown):
 
-- **`oauth_login_field`** - `name,preferred_username,sub,login,userPrincipalName`
+- **`oauth_login_field`** - `preferred_username,sub,login,userPrincipalName`
 - **`oauth_email_field`** - `email,mail,userPrincipalName`
 - **`oauth_firstname_field`** - `given_name,firstName,first_name,givenName`
 - **`oauth_lastname_field`** - `family_name,lastName,last_name,sn`
@@ -293,9 +346,12 @@ oauth_lastname_field: sn,surname
 
 ## Security
 
-- Uses state parameter to prevent CSRF attacks
-- id_token / JWKS handling
-- PKCE support in OAuth flow
+- State parameter and nonce tie the answer of the provider to the login attempt
+- The id_token must be signed, from the expected issuer, for this application and not expired
+- PKCE in the OAuth flow, on by default
+- Token, JWKS, user info and discovery URLs only over https (plain http is accepted for localhost)
+- Accounts are linked to the identity at the provider, not to a login or address
+- The client secret is not shown in the settings
 - Validates OAuth responses before user creation
 - Generates secure random passwords for OAuth users
 - Logs all authentication attempts for auditing
@@ -312,6 +368,15 @@ oauth_lastname_field: sn,surname
 1. Check that required user data (email, username) is provided by OAuth
 2. Verify user doesn't already exist with conflicting data
 3. Ensure Redmine has permissions to create users
+
+### After an update from an earlier version
+1. Run the plugin migrations: the links between accounts and identities have their own table
+2. Open the settings page: it lists what is missing (an expected issuer, an https URL). SSO logins are refused until that list is empty
+3. For Microsoft, check that the expected issuer contains your tenant ID and that the login field is in the user info (`userPrincipalName` with the Graph URL)
+4. The values you saved for auto-create, PKCE and the MFA bypass stay as they are; consider turning PKCE on
+
+### "This Redmine account is linked to another identity"
+The login or address belongs to an account that another identity at the provider signs in with. If the person got a new account at the provider, use the `unlink` task from [Linked accounts](#linked-accounts).
 
 ### SSO-Only Mode Recovery
 If locked out due to SSO-only mode:

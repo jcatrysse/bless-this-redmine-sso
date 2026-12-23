@@ -54,3 +54,21 @@
 - Discovery reports timeouts, TLS and URL errors instead of failing with a 500.
 - Admin menu icon on Redmine 6+.
 - End-to-end scenarios against a fake OpenID provider (`test/e2e`).
+
+### Identity checks
+Run `redmine:plugins:migrate`, then open the settings page: it lists the settings that have to be corrected before SSO logins work again.
+
+- Accounts are linked to the identity at the provider (issuer and subject; tenant and object ID for Microsoft) in the new table `sso_identities`. Existing accounts are linked at their first SSO login; after that the link decides, not the login or address. `redmine:bless_this_sso:unlink LOGIN=...` removes a link.
+- The user info has to be about the subject of the id_token.
+- The login only comes from the configured login fields, and `name` is not accepted as one of them.
+- The expected issuer is required; for Microsoft it has to contain the ID of one tenant.
+- The id_token needs `exp`, `sub` and the nonce of the login attempt. With a JWKS URL only RS256 is accepted.
+- Matching by email needs `email_verified` from the provider.
+- Logins and addresses that differ only in an accent are not the same on MySQL/MariaDB either.
+- Token, JWKS, user info and discovery URLs need https, except on localhost.
+- A locked account is refused before anything is updated.
+- With "Bypass Redmine MFA" off, Redmine asks for the two-factor code after an SSO login.
+- The client secret is not shown in the settings any more, and can be set in `config/configuration.yml` (`bless_this_sso_client_secret`).
+- SSO-only mode shows why a login was refused instead of returning to the provider.
+- New installations: PKCE is on, auto-create is off. Saved settings are not changed.
+- Requires jwt 3.2.0 or later.

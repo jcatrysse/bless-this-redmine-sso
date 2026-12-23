@@ -99,8 +99,14 @@ if defined?(AccountController) && defined?(Setting)
 
       it 'sends no recovery token to an SSO user' do
         user.mark_as_bless_this_sso_user!
-        expect { post :lost_password, params: { mail: user.mail } }.not_to change { Token.where(user_id: user.id, action: 'recovery').count }
-        expect(flash[:error]).to eq(I18n.t(:notice_can_t_change_password))
+        ActionMailer::Base.deliveries.clear
+        expect { post :lost_password, params: { mail: user.mail } }.not_to change(Token, :count)
+        expect(ActionMailer::Base.deliveries).to be_empty
+        # Core answers the same for every address, so the reply does not tell
+        # which accounts exist or sign in elsewhere (core r25561).
+        expect(flash[:error]).to be_nil
+        expect(flash[:notice]).to eq(I18n.t(:notice_account_lost_email_sent))
+        expect(response).to redirect_to(signin_path)
       end
 
       it 'still sends one to a user who signs in with a password' do

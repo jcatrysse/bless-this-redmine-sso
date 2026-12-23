@@ -82,6 +82,11 @@ RSpec.describe OauthController, type: :controller do
       expect(response).to redirect_to(signin_path)
     end
 
+    it 'marks the refusal, so that SSO-only mode shows it' do
+      sso_login({ 'sub' => 's-1' })
+      expect(flash[:oauth_refused]).to be(true)
+    end
+
     it 'does not use the display name when it is among the configured fields' do
       settings['oauth_login_field'] = 'name,preferred_username'
       user = create_user

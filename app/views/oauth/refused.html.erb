@@ -1,0 +1,9 @@
+<% html_title l(:label_login) %>
+<div id="oauth-login">
+  <%= form_tag({ controller: 'oauth', action: 'authorize' }, method: :get) do %>
+    <%= submit_tag l(:label_login_with_provider, scope: :bless_this_redmine_sso, provider: settings['oauth_provider_name']), name: nil, id: 'oauth-login-submit' %>
+  <% end %>
+  <% if settings['oauth_logout_url'].present? %>
+    <p><%= link_to l(:label_sso_logout, scope: :bless_this_redmine_sso), settings['oauth_logout_url'] %></p>
+  <% end %>
+</div>

@@ -15,6 +15,11 @@ module BlessThisRedmineSso
           settings = Setting.plugin_bless_this_redmine_sso
           if %w[1 true].include?(settings['oauth_enabled'].to_s.downcase) &&
              %w[1 true].include?(settings['oauth_sso_only'].to_s.downcase)
+            if request.get? && flash[:oauth_refused]
+              render 'oauth/refused', locals: { settings: settings }
+              return
+            end
+
             # Redirect to OAuth authorization unless this is a callback
             unless request.path.include?('/oauth/')
               Rails.logger.info "SSO-only mode enabled, redirecting to OAuth provider"

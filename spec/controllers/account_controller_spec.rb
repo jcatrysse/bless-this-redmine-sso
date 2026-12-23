@@ -122,6 +122,30 @@ if defined?(AccountController) && defined?(Setting)
         }
       end
 
+      context 'after a refused SSO login' do
+        render_views
+
+        it 'shows the reason and a button, instead of going back to the provider' do
+          get :login, flash: { error: 'Refused because', oauth_refused: true }
+
+          expect(response).to have_http_status(:ok)
+          page = Nokogiri::HTML(response.body)
+          expect(page.at_css('#flash_error').text).to include('Refused because')
+          expect(page.at_css('#oauth-login form')['action']).to eq('/oauth/sso/authorize')
+          expect(page.at_css('input[type=password]')).to be_nil
+        end
+
+        it 'still sends any other message to the provider' do
+          get :login, flash: { error: 'Your session has expired' }
+          expect(response).to redirect_to('/oauth/sso/authorize')
+        end
+
+        it 'does not accept a password' do
+          post :login, params: { username: 'admin', password: 'admin' }, flash: { oauth_refused: true }
+          expect(response).to redirect_to('/oauth/sso/authorize')
+        end
+      end
+
       it 'carries the back_url through the SSO redirect' do
         get :login, params: { back_url: 'https://example.com/issues/42' }
 

@@ -123,6 +123,8 @@ de:
     flash_exchange_code_failed: "Austausch des Autorisierungscodes fehlgeschlagen"
     flash_authentication_failed: "Authentifizierung fehlgeschlagen"
     flash_login_field_missing: "Anmeldung abgelehnt: Der OAuth-Anbieter hat kein verwendbares Login-Feld gesendet (%{fields}). Ein Administrator muss die Login-Feld(er) oder die User-Info-URL in den SSO-Einstellungen korrigieren"
+    flash_identity_mismatch: "Anmeldung abgelehnt: Die Benutzerinformationen gehören nicht zum ID-Token"
+    flash_identity_conflict: "Anmeldung abgelehnt: Dieses Redmine-Konto ist mit einer anderen Identität beim OAuth-Anbieter verknüpft. Bitte einen Administrator, diese Verknüpfung zu entfernen"
     flash_unknown_error: "Unbekannter Fehler"
     flash_oauth_failed: "OAuth fehlgeschlagen: %{error}"
     flash_invalid_id_token: "ID-Token-Validierung fehlgeschlagen: %{error}"

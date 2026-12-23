@@ -123,6 +123,8 @@ pt:
     flash_exchange_code_failed: "Falha ao trocar o código de autorização"
     flash_authentication_failed: "Falha na autenticação"
     flash_login_field_missing: "Login recusado: o provedor OAuth não enviou um campo de login utilizável (%{fields}). Um administrador deve corrigir os campos de login ou a URL de informações do usuário nas configurações de SSO"
+    flash_identity_mismatch: "Login recusado: as informações do usuário não pertencem ao ID token"
+    flash_identity_conflict: "Login recusado: esta conta do Redmine está vinculada a outra identidade no provedor OAuth. Peça a um administrador para remover esse vínculo"
     flash_unknown_error: "Erro desconhecido"
     flash_oauth_failed: "Falha no OAuth: %{error}"
     flash_invalid_id_token: "Falha na validação do ID token: %{error}"

@@ -32,7 +32,12 @@ RSpec.describe OauthController, type: :controller do
   end
   let(:created_users) { [] }
 
-  after { created_users.each { |user| User.find_by(id: user.id)&.destroy } }
+  after do
+    created_users.each do |user|
+      user.update_columns(admin: false)
+      User.find_by(id: user.id)&.destroy
+    end
+  end
 
   def create_user(login: "sso_#{SecureRandom.hex(4)}", mail: nil, **attributes)
     user = User.new({ firstname: 'First', lastname: 'Last', language: 'en' }.merge(attributes))
@@ -308,6 +313,149 @@ RSpec.describe OauthController, type: :controller do
     expect(session[:user_id]).to be_nil
     expect(flash[:error]).to eq(message(:flash_user_inactive))
     expect(User.find(user.id)).to have_attributes(firstname: 'First', mail: user.mail, last_login_on: nil)
+  end
+
+  describe 'the identity at the provider' do
+    let(:user) { create_user }
+    let(:logged) { [] }
+
+    def identities(user)
+      SsoIdentity.where(user_id: user.id).pluck(:issuer, :subject)
+    end
+
+    def login_as(subject, login, claims: {}, **user_info)
+      sso_login({ 'sub' => subject, 'preferred_username' => login }.merge(user_info.stringify_keys), claims: claims)
+      session[:user_id]
+    end
+
+    it 'is linked to the existing account at the first login' do
+      expect(login_as('s-1', user.login)).to eq(user.id)
+      expect(identities(user)).to eq([[issuer, 's-1']])
+    end
+
+    it 'keeps its account when the login at the provider changes' do
+      login_as('s-1', user.login)
+      other = create_user
+      expect(login_as('s-1', "renamed_#{user.login}")).to eq(user.id)
+      expect(login_as('s-1', other.login)).to eq(user.id)
+      expect(login_as('s-1', nil)).to eq(user.id)
+      expect(User.find(user.id).login).to eq(user.login)
+      expect(identities(other)).to be_empty
+    end
+
+    it 'does not get the account of another identity with the same login' do
+      settings['oauth_auto_create'] = '1'
+      login_as('s-1', user.login)
+      expect { expect(login_as('s-2', user.login, email: 'other@example.net', given_name: 'Other')).to be_nil }
+        .not_to(change { [User.count, User.find(user.id).attributes, User.find(user.id).mail, identities(user)] })
+      expect(flash[:error]).to eq(message(:flash_identity_conflict))
+      expect(response).to redirect_to(signin_path)
+    end
+
+    it 'does not get the account of another identity with the same verified address' do
+      settings['oauth_match_by_email'] = '1'
+      login_as('s-1', user.login)
+      expect(login_as('s-2', 'unknown', email: user.mail, email_verified: true)).to be_nil
+      expect(flash[:error]).to eq(message(:flash_identity_conflict))
+    end
+
+    it 'is case sensitive' do
+      login_as('abc', user.login)
+      expect(login_as('ABC', user.login)).to be_nil
+      other = create_user
+      expect(login_as('ABC', other.login)).to eq(other.id)
+      expect(login_as('abc', other.login)).to eq(user.id)
+    end
+
+    it 'is not the same one at another issuer' do
+      login_as('s-1', user.login)
+      settings['oauth_expected_issuer'] = 'https://other.example.com'
+      other = create_user
+      expect(login_as('s-1', other.login, claims: { 'iss' => 'https://other.example.com' })).to eq(other.id)
+    end
+
+    it 'does not get into a locked account, which stays as it is' do
+      login_as('s-1', user.login)
+      user.update!(status: User::STATUS_LOCKED)
+      expect(login_as('s-1', 'renamed', given_name: 'New')).to be_nil
+      expect(flash[:error]).to eq(message(:flash_user_inactive))
+      expect(User.find(user.id).firstname).to eq('First')
+    end
+
+    it 'is not linked to a locked account' do
+      user.update!(status: User::STATUS_LOCKED)
+      login_as('s-1', user.login)
+      expect(identities(user)).to be_empty
+    end
+
+    it 'is linked to an account that is created for it' do
+      settings['oauth_auto_create'] = '1'
+      login = "sso_new_#{SecureRandom.hex(4)}"
+      login_as('s-new', login, email: "#{login}@example.net", given_name: 'New', family_name: 'User')
+      created_users << User.find_by_login(login)
+      expect(identities(created_users.last)).to eq([[issuer, 's-new']])
+    end
+
+    it 'is refused when the user info is about someone else' do
+      sso_login({ 'sub' => 's-2', 'preferred_username' => user.login }, claims: { 'sub' => 's-1' })
+      expect(session[:user_id]).to be_nil
+      expect(flash[:error]).to eq(message(:flash_identity_mismatch))
+      expect(identities(user)).to be_empty
+    end
+
+    it 'is refused when the user info does not say who it is about' do
+      sso_login({ 'preferred_username' => user.login }, claims: { 'sub' => 's-1' })
+      expect(session[:user_id]).to be_nil
+      expect(flash[:error]).to eq(message(:flash_identity_mismatch))
+    end
+
+    it 'is linked by the login that arrives while the same person signs in elsewhere' do
+      expect(SsoIdentity).to receive(:user_for).and_wrap_original do |original, key|
+        SsoIdentity.create!(key.merge(user: user)) if SsoIdentity.where(key).empty?
+        SsoIdentity.where(key).many? ? original.call(key) : nil
+      end.ordered
+      expect(SsoIdentity).to receive(:user_for).and_call_original.ordered
+      expect(login_as('s-1', user.login)).to eq(user.id)
+    end
+
+    [[true, 'admin'], [false, 'user']].each do |admin, word|
+      it "is written to the log once (#{word})" do
+        allow(Rails.logger).to receive(:info) { |text = nil| logged << text.to_s }
+        user.update_columns(admin: admin)
+        2.times { login_as('s-1', user.login) }
+        expect(logged.grep(/linked:/)).to match([/\ASSO #{word} linked: '#{user.login}' \(id #{user.id}\) to subject "s-1" of #{issuer}/])
+      end
+    end
+
+    describe 'at Microsoft' do
+      let(:tenant) { '11111111-2222-3333-4444-555555555555' }
+      let(:issuer) { "https://login.microsoftonline.com/#{tenant}/v2.0" }
+      let(:oid) { SecureRandom.uuid }
+      let(:entra) { { 'tid' => tenant, 'oid' => oid } }
+
+      before { settings['oauth_login_field'] = 'userPrincipalName' }
+
+      it 'is the object id, which is the same for every application' do
+        sso_login({ 'id' => oid, 'userPrincipalName' => user.login }, claims: entra.merge('sub' => 'pairwise-1'))
+        expect(session[:user_id]).to eq(user.id)
+        expect(identities(user)).to eq([[issuer, oid]])
+
+        sso_login({ 'id' => oid, 'userPrincipalName' => 'renamed' }, claims: entra.merge('sub' => 'pairwise-2'))
+        expect(session[:user_id]).to eq(user.id)
+      end
+
+      it 'is refused when the user info has another object id' do
+        sso_login({ 'id' => SecureRandom.uuid, 'userPrincipalName' => user.login }, claims: entra.merge('sub' => 'pairwise-1'))
+        expect(session[:user_id]).to be_nil
+        expect(flash[:error]).to eq(message(:flash_identity_mismatch))
+      end
+
+      it 'is refused without an object id' do
+        sso_login({ 'sub' => 's-1', 'userPrincipalName' => user.login }, claims: { 'tid' => tenant })
+        expect(session[:user_id]).to be_nil
+        expect(flash[:error]).to include(message(:error_id_token_missing_claim, claim: 'oid'))
+      end
+    end
   end
 
   describe 'creating accounts' do

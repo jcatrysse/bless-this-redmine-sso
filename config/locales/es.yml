@@ -123,6 +123,8 @@ es:
     flash_exchange_code_failed: "Fallo al intercambiar el código de autorización"
     flash_authentication_failed: "Autenticación fallida"
     flash_login_field_missing: "Inicio de sesión rechazado: el proveedor OAuth no envió un campo de inicio de sesión utilizable (%{fields}). Un administrador debe corregir los campos de inicio de sesión o la URL de información de usuario en la configuración de SSO"
+    flash_identity_mismatch: "Inicio de sesión rechazado: la información de usuario no corresponde al ID token"
+    flash_identity_conflict: "Inicio de sesión rechazado: esta cuenta de Redmine está vinculada a otra identidad en el proveedor OAuth. Pide a un administrador que elimine ese vínculo"
     flash_unknown_error: "Error desconocido"
     flash_oauth_failed: "OAuth falló: %{error}"
     flash_invalid_id_token: "La validación del ID token falló: %{error}"

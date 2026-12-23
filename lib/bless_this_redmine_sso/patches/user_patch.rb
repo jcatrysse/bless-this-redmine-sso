@@ -9,6 +9,10 @@ module BlessThisRedmineSso
     module UserPatch
       SSO_USER_PREF = :bless_this_sso_user
 
+      def self.prepended(base)
+        base.has_many :sso_identities, dependent: :delete_all
+      end
+
       def change_password_allowed?
         return false if bless_this_sso_user?
 

@@ -399,6 +399,14 @@ namespace :redmine do
       Rake::Task['redmine:bless_this_sso:status'].invoke
     end
 
+    desc "Remove the link between a user and the identity at the provider (LOGIN=...)"
+    task :unlink => :environment do
+      removed = SsoIdentity.unlink(ENV['LOGIN'].to_s)
+      abort "ERROR: no user with the login '#{ENV['LOGIN']}'. Usage: rake redmine:bless_this_sso:unlink LOGIN=jsmith" if removed.nil?
+
+      puts "✓ #{removed} link(s) of '#{ENV['LOGIN']}' removed; the next SSO login links the account again"
+    end
+
     desc "Show current OAuth SSO configuration"
     task :status => :environment do
       puts "OAuth SSO Plugin Status"
@@ -660,6 +668,7 @@ namespace :redmine do
       puts "  rake redmine:bless_this_sso:disable_bypass_twofa           - Ask for Redmine MFA"
       puts "  rake redmine:bless_this_sso:enable_pkce                    - Use PKCE code challenge"
       puts "  rake redmine:bless_this_sso:disable_pkce                   - Do not use PKCE"
+      puts "  rake redmine:bless_this_sso:unlink LOGIN=<login>           - Remove a user's link to the provider"
       puts "  rake redmine:bless_this_sso:reset                          - Reset configuration"
       puts ""
       puts "Discovery shortcuts (used with :configure):"

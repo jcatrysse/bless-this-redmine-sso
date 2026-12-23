@@ -109,7 +109,7 @@ class OauthController < ApplicationController
         
         if token_response && token_response['access_token']
           begin
-            verify_id_token(token_response['id_token'])
+            claims = verify_id_token(token_response['id_token'])
           rescue IdTokenValidationError => e
             session.delete(:oauth_id_token)
             Rails.logger.error "ID token validation failed: #{e.message}"
@@ -124,9 +124,15 @@ class OauthController < ApplicationController
           if user_info
             Rails.logger.info "OAuth user info received for subject #{user_info['sub'].inspect}"
             # Find or create user in Redmine
-            user = find_or_create_user(user_info)
+            user = same_subject?(claims, user_info) ? find_or_create_user(user_info, claims) : :identity_mismatch
             if user == :user_not_found
               flash[:error] = l(:flash_authentication_failed, scope: :bless_this_redmine_sso)
+              redirect_to signin_path
+            elsif user == :identity_mismatch
+              flash[:error] = l(:flash_identity_mismatch, scope: :bless_this_redmine_sso)
+              redirect_to signin_path
+            elsif user == :identity_conflict
+              flash[:error] = l(:flash_identity_conflict, scope: :bless_this_redmine_sso)
               redirect_to signin_path
             elsif user == :login_field_missing
               flash[:error] = l(:flash_login_field_missing, scope: :bless_this_redmine_sso,
@@ -352,7 +358,7 @@ class OauthController < ApplicationController
     end
 
     required = %w[exp sub]
-    required << 'tid' if (tenant = BlessThisRedmineSso::Connection.entra_tenant(claims['iss']))
+    required.push('tid', 'oid') if (tenant = BlessThisRedmineSso::Connection.entra_tenant(claims['iss']))
     if (missing = required.find { |claim| claims[claim].blank? })
       raise IdTokenValidationError, l(:error_id_token_missing_claim, scope: :bless_this_redmine_sso, claim: missing)
     end
@@ -463,7 +469,7 @@ class OauthController < ApplicationController
     end
   end
 
-  def find_or_create_user(user_info)
+  def find_or_create_user(user_info, claims)
     # Extract user data from OAuth response using configurable mappings
     settings = Setting.plugin_bless_this_redmine_sso
 
@@ -484,8 +490,12 @@ class OauthController < ApplicationController
       end
     end
 
+    identity = SsoIdentity.key_for(claims)
+    user = SsoIdentity.user_for(identity)
+    linked = user.present?
+
     username = login_keys.map { |key| user_info[key] }.find(&:present?)
-    return :login_field_missing if username.blank?
+    return :login_field_missing if username.blank? && !linked
 
     email = email_keys.map { |key| user_info[key] }.find(&:present?) ||
             user_info['email']
@@ -495,32 +505,7 @@ class OauthController < ApplicationController
     last_name = lastname_keys.map { |key| user_info[key] }.find(&:present?) ||
                 user_info['family_name'] || user_info['lastName'] || user_info['last_name'] || ''
 
-    # Find existing user by login. Optionally allow email-based association
-    # when explicitly enabled in settings.
-    match_by_email = %w[1 true].include?(settings['oauth_match_by_email'].to_s.downcase)
-
-    case_insensitive = if settings.key?('oauth_case_insensitive_login')
-                         %w[1 true yes on].include?(settings['oauth_case_insensitive_login'].to_s.downcase)
-                       else
-                         true
-                       end
-
-    username_downcase = username.to_s.downcase
-    user = if case_insensitive
-             # MySQL/MariaDB also ignore accents, so compare again in Ruby.
-             match = User.find_by('LOWER(login) = ?', username_downcase)
-             match if match && match.login.downcase == username_downcase
-           else
-             # MySQL/MariaDB compare with a case-insensitive collation, so
-             # check the casing in Ruby, as core User.find_by_login does.
-             User.where(login: username).detect { |u| u.login == username }
-           end
-    # Only the address in the email claim is covered by email_verified.
-    if user.nil? && match_by_email && user_info['email'].present? && user_info['email_verified'].to_s == 'true'
-      match = User.find_by_mail(user_info['email'])
-      user = match if match && match.mails.any? { |mail| mail.casecmp?(user_info['email']) }
-    end
-
+    user ||= match_user(settings, username, user_info)
     return user if user && !user.active?
 
     unless user
@@ -536,6 +521,7 @@ class OauthController < ApplicationController
         mail_notification: Setting.default_notification_option
       )
       user.build_email_address(address: email) if email.present?
+      user.sso_identities.build(identity)
 
       # Set a random password (user will use OAuth). Prefer Redmine's own
       # generator when available so it respects configured password policies,
@@ -552,7 +538,6 @@ class OauthController < ApplicationController
 
       if user.save
         Rails.logger.info "Created new user via OAuth: #{username}"
-
         settings['oauth_default_groups'].to_s.split(',').map(&:strip).reject(&:blank?).each do |gid|
           begin
             group = Group.find(gid)
@@ -570,6 +555,8 @@ class OauthController < ApplicationController
         return user
       end
     else
+      return :identity_conflict unless linked || link_identity(user, identity)
+
       # Update user info from OAuth if needed
       update_existing = %w[1 true].include?(settings['oauth_update_existing'].to_s.downcase)
       updated = false
@@ -608,6 +595,57 @@ class OauthController < ApplicationController
     end
 
     user
+  end
+
+  # The account for an identity that is not linked yet.
+  def match_user(settings, username, user_info)
+    # Find existing user by login. Optionally allow email-based association
+    # when explicitly enabled in settings.
+    match_by_email = %w[1 true].include?(settings['oauth_match_by_email'].to_s.downcase)
+
+    case_insensitive = if settings.key?('oauth_case_insensitive_login')
+                         %w[1 true yes on].include?(settings['oauth_case_insensitive_login'].to_s.downcase)
+                       else
+                         true
+                       end
+
+    username_downcase = username.to_s.downcase
+    user = if case_insensitive
+             # MySQL/MariaDB also ignore accents, so compare again in Ruby.
+             match = User.find_by('LOWER(login) = ?', username_downcase)
+             match if match && match.login.downcase == username_downcase
+           else
+             # MySQL/MariaDB compare with a case-insensitive collation, so
+             # check the casing in Ruby, as core User.find_by_login does.
+             User.where(login: username).detect { |u| u.login == username }
+           end
+    # Only the address in the email claim is covered by email_verified.
+    if user.nil? && match_by_email && user_info['email'].present? && user_info['email_verified'].to_s == 'true'
+      match = User.find_by_mail(user_info['email'])
+      user = match if match && match.mails.any? { |mail| mail.casecmp?(user_info['email']) }
+    end
+
+    user
+  end
+
+  # Links an account to the identity it signs in with; from then on the link
+  # decides, not the login. False when the account has another identity.
+  def link_identity(user, identity)
+    SsoIdentity.transaction(requires_new: true) { SsoIdentity.create!(identity.merge(user: user)) }
+    Rails.logger.info "SSO #{user.admin? ? 'admin' : 'user'} linked: '#{user.login}' (id #{user.id}) " \
+                      "to subject #{identity[:subject].inspect} of #{identity[:issuer]}"
+    true
+  rescue ActiveRecord::RecordNotUnique
+    # Also ends up here when the same person signs in twice at the same time.
+    SsoIdentity.user_for(identity) == user
+  end
+
+  # The user info only counts when it is about the subject of the id_token
+  # (OpenID Connect Core 5.3.2). Microsoft Graph and Google v2 call it id.
+  def same_subject?(claims, user_info)
+    return user_info['sub'].to_s == claims['sub'].to_s if user_info['sub'].present?
+
+    user_info['id'].present? && [claims['oid'], claims['sub']].compact.map(&:to_s).include?(user_info['id'].to_s)
   end
 
   # Fallback random password generator mimicking Redmine 6's implementation.

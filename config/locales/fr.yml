@@ -123,6 +123,8 @@ fr:
     flash_exchange_code_failed: "Échec de l’échange du code d’autorisation"
     flash_authentication_failed: "Échec de l’authentification"
     flash_login_field_missing: "Connexion refusée : le fournisseur OAuth n’a pas envoyé de champ de connexion utilisable (%{fields}). Un administrateur doit corriger le ou les champs de connexion ou l’URL des infos utilisateur dans les paramètres SSO"
+    flash_identity_mismatch: "Connexion refusée : les informations utilisateur ne correspondent pas à l'ID token"
+    flash_identity_conflict: "Connexion refusée : ce compte Redmine est associé à une autre identité chez le fournisseur OAuth. Demandez à un administrateur de supprimer cette association"
     flash_unknown_error: "Erreur inconnue"
     flash_oauth_failed: "Échec OAuth : %{error}"
     flash_invalid_id_token: "Échec de la validation de l'ID token : %{error}"

@@ -123,6 +123,8 @@ en:
     flash_exchange_code_failed: "Failed to exchange authorization code"
     flash_authentication_failed: "Authentication failed"
     flash_login_field_missing: "Login refused: the OAuth provider did not send a usable login field (%{fields}). An administrator has to correct the Login Field(s) or the User Info URL in the SSO settings"
+    flash_identity_mismatch: "Login refused: the user information does not belong to the ID token"
+    flash_identity_conflict: "Login refused: this Redmine account is linked to another identity at the OAuth provider. Ask an administrator to remove that link"
     flash_unknown_error: "Unknown error"
     flash_oauth_failed: "OAuth failed: %{error}"
     flash_invalid_id_token: "ID token validation failed: %{error}"

@@ -123,6 +123,8 @@ nl:
     flash_exchange_code_failed: "Uitwisselen van autorisatiecode mislukt"
     flash_authentication_failed: "Authenticatie mislukt"
     flash_login_field_missing: "Inloggen geweigerd: de OAuth-provider stuurde geen bruikbaar loginveld (%{fields}). Een beheerder moet de Loginveld(en) of de User Info-URL in de SSO-instellingen aanpassen"
+    flash_identity_mismatch: "Inloggen geweigerd: de gebruikersinformatie hoort niet bij het ID-token"
+    flash_identity_conflict: "Inloggen geweigerd: dit Redmine-account is gekoppeld aan een andere identiteit bij de OAuth-provider. Vraag een beheerder om die koppeling te verwijderen"
     flash_unknown_error: "Onbekende fout"
     flash_oauth_failed: "OAuth mislukt: %{error}"
     flash_invalid_id_token: "Validatie van ID-token mislukt: %{error}"

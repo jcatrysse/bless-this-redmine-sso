@@ -1,0 +1,32 @@
+# frozen_string_literal: true
+
+# The identity at the provider that a Redmine user signs in with: one per user
+# and issuer, and never shared by two users (both enforced by the database).
+class SsoIdentity < ApplicationRecord
+  belongs_to :user
+
+  validates :issuer, :subject, presence: true, length: { maximum: 255 }
+
+  class << self
+    # The issuer and subject to store for the claims of a verified id_token. In
+    # Entra ID `sub` differs per app registration; the tenant and `oid` (the id
+    # of the user in Microsoft Graph) are the same for every application.
+    def key_for(claims)
+      tenant = BlessThisRedmineSso::Connection.entra_tenant(claims['iss'])
+      return { issuer: claims['iss'].to_s, subject: claims['sub'].to_s } unless tenant
+
+      { issuer: "https://login.microsoftonline.com/#{tenant.downcase}/v2.0", subject: claims['oid'].to_s.downcase }
+    end
+
+    def user_for(key)
+      where(key).detect { |identity| identity.issuer == key[:issuer] && identity.subject == key[:subject] }&.user
+    end
+
+    # Forgets the identities of a user, so the next SSO login links again.
+    # Returns how many there were, or nil without such a user.
+    def unlink(login)
+      user = User.find_by_login(login)
+      user && where(user_id: user.id).delete_all
+    end
+  end
+end

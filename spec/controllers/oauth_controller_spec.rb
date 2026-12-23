@@ -11,6 +11,8 @@ require 'json'
 
 if defined?(OauthController) && defined?(Setting)
   RSpec.describe OauthController, type: :controller do
+    let(:claims) { { 'iss' => 'https://issuer.example', 'sub' => SecureRandom.hex(8) } }
+
     describe 'GET #authorize' do
       context 'when OAuth is disabled' do
         before do
@@ -275,7 +277,7 @@ if defined?(OauthController) && defined?(Setting)
         session[:oauth_state] = 'expected'
         allow(controller).to receive(:exchange_code_for_token).and_return('access_token' => 'token', 'id_token' => 'jwt')
         allow(controller).to receive(:verify_id_token).and_return('sub' => 'user-1')
-        allow(controller).to receive(:get_user_info).and_return({})
+        allow(controller).to receive(:get_user_info).and_return('sub' => 'user-1')
 
         errors = double('errors', any?: true, full_messages: ["Login can't be blank"])
         user = double('User', errors: errors, active?: true)
@@ -309,7 +311,7 @@ if defined?(OauthController) && defined?(Setting)
         session[:oauth_state] = 'expected'
         allow(controller).to receive(:exchange_code_for_token).and_return('access_token' => 'token', 'id_token' => 'jwt')
         allow(controller).to receive(:verify_id_token).and_return('sub' => 'user-1')
-        allow(controller).to receive(:get_user_info).and_return({})
+        allow(controller).to receive(:get_user_info).and_return('sub' => 'user-1')
         errors = double('errors', any?: true, full_messages: ['Login <script>x</script> is invalid'])
         allow(controller).to receive(:find_or_create_user).and_return(double('User', errors: errors, active?: true))
 
@@ -693,7 +695,7 @@ if defined?(OauthController) && defined?(Setting)
 
         expect(controller).to receive(:verify_id_token).and_call_original
         expect(controller).to receive(:find_or_create_user)
-          .with(hash_including('sub' => 'user-123', 'email' => 'user@example.com'))
+          .with(hash_including('sub' => 'user-123', 'email' => 'user@example.com'), hash_including('iss' => issuer, 'sub' => 'user-123'))
           .and_return(user)
 
         get :callback, params: { state: state, code: 'auth-code' }
@@ -719,14 +721,14 @@ if defined?(OauthController) && defined?(Setting)
           'phone_number' => 'Phone-claim'
         }
         allow(controller).to receive(:exchange_code_for_token).and_return('access_token' => 'access-token')
-        allow(controller).to receive(:verify_id_token)
+        allow(controller).to receive(:verify_id_token).and_return(claims.merge('sub' => 'user-123'))
         allow(controller).to receive(:get_user_info).and_return(user_info)
         allow(controller).to receive(:find_or_create_user).and_return(:user_not_found)
         session[:oauth_state] = 'expected'
 
         get :callback, params: { state: 'expected', code: 'auth-code' }
 
-        expect(controller).to have_received(:find_or_create_user).with(user_info)
+        expect(controller).to have_received(:find_or_create_user).with(user_info, claims.merge('sub' => 'user-123'))
         expect(logged.join("\n")).not_to match(/user@example\.com|Firstname-claim|Phone-claim|access-token/)
       end
 
@@ -936,7 +938,7 @@ if defined?(OauthController) && defined?(Setting)
           'first_name' => 'John',
           'last_name' => 'Doe'
         }
-        user = controller.send(:find_or_create_user, user_info)
+        user = controller.send(:find_or_create_user, user_info, claims)
         user.reload
 
         expect(user).to be_present
@@ -960,7 +962,7 @@ if defined?(OauthController) && defined?(Setting)
           'oauth_update_existing' => '1'
         }
 
-        result = controller.send(:find_or_create_user, { 'login' => login, 'dept' => 'Survey' })
+        result = controller.send(:find_or_create_user, { 'login' => login, 'dept' => 'Survey' }, claims)
 
         expect(result.id).to eq(user.id)
         stored = User.find(user.id)
@@ -994,7 +996,7 @@ if defined?(OauthController) && defined?(Setting)
         }
 
         user_info = { 'login' => login.upcase }
-        result = controller.send(:find_or_create_user, user_info)
+        result = controller.send(:find_or_create_user, user_info, claims)
 
         expect(result.id).to eq(user.id)
       end
@@ -1022,7 +1024,7 @@ if defined?(OauthController) && defined?(Setting)
         }
 
         user_info = { 'login' => login.upcase }
-        result = controller.send(:find_or_create_user, user_info)
+        result = controller.send(:find_or_create_user, user_info, claims)
 
         expect(result).to eq(:user_not_found)
       end
@@ -1052,7 +1054,7 @@ if defined?(OauthController) && defined?(Setting)
         }
 
         user_info = { 'login' => login.upcase, 'firstname' => 'New' }
-        result = controller.send(:find_or_create_user, user_info)
+        result = controller.send(:find_or_create_user, user_info, claims)
 
         expect(result.id).to eq(user.id)
         expect(result.reload.login).to eq(login)
@@ -1082,7 +1084,7 @@ if defined?(OauthController) && defined?(Setting)
         }
 
         user_info = { 'login' => "new_#{SecureRandom.hex(4)}", 'email' => email }
-        user = controller.send(:find_or_create_user, user_info)
+        user = controller.send(:find_or_create_user, user_info, claims)
 
         expect(user).to eq(:user_not_found)
       end
@@ -1107,7 +1109,7 @@ if defined?(OauthController) && defined?(Setting)
         }
 
         user_info = { 'login' => "new_#{SecureRandom.hex(4)}", 'email' => email, 'email_verified' => true }
-        user = controller.send(:find_or_create_user, user_info)
+        user = controller.send(:find_or_create_user, user_info, claims)
 
         expect(user).to eq(existing)
       end
@@ -1140,7 +1142,7 @@ if defined?(OauthController) && defined?(Setting)
         allow(user).to receive(:errors).and_return(errors)
 
         user_info = { 'login' => login, 'first_name' => 'Johnny', 'last_name' => 'Doe' }
-        result = controller.send(:find_or_create_user, user_info)
+        result = controller.send(:find_or_create_user, user_info, claims)
 
         expect(result.errors.full_messages).to include('save failed')
       end
@@ -1159,7 +1161,7 @@ if defined?(OauthController) && defined?(Setting)
         }
 
         user_info = { 'login' => 'jdoe_build', 'email' => 'jdoe_build@example.com' }
-        user = controller.send(:find_or_create_user, user_info)
+        user = controller.send(:find_or_create_user, user_info, claims)
 
         expect(user).to be_present
         expect(user.email_address).to be_present
@@ -1195,7 +1197,7 @@ if defined?(OauthController) && defined?(Setting)
 
         allow_any_instance_of(EmailAddress).to receive(:deliver_security_notification_update)
         user_info = { 'login' => login, 'email' => new_email }
-        user = controller.send(:find_or_create_user, user_info)
+        user = controller.send(:find_or_create_user, user_info, claims)
         user.reload
 
         expect(user.email_address.address).to eq(new_email)
@@ -1228,7 +1230,7 @@ if defined?(OauthController) && defined?(Setting)
         }
 
         user_info = { 'login' => login, 'email' => mixed_email.downcase }
-        result = controller.send(:find_or_create_user, user_info)
+        result = controller.send(:find_or_create_user, user_info, claims)
 
         expect(result.id).to eq(user.id)
         expect(result.mail).to eq(mixed_email)

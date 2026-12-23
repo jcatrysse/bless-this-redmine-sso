@@ -480,15 +480,21 @@ class OauthController < ApplicationController
 
     username_downcase = username.to_s.downcase
     user = if case_insensitive
-             User.find_by('LOWER(login) = ?', username_downcase)
+             # MySQL/MariaDB also ignore accents, so compare again in Ruby.
+             match = User.find_by('LOWER(login) = ?', username_downcase)
+             match if match && match.login.downcase == username_downcase
            else
              # MySQL/MariaDB compare with a case-insensitive collation, so
              # check the casing in Ruby, as core User.find_by_login does.
              User.where(login: username).detect { |u| u.login == username }
            end
-    if user.nil? && match_by_email && email.present?
-      user = User.find_by_mail(email)
+    # Only the address in the email claim is covered by email_verified.
+    if user.nil? && match_by_email && user_info['email'].present? && user_info['email_verified'].to_s == 'true'
+      match = User.find_by_mail(user_info['email'])
+      user = match if match && match.mails.any? { |mail| mail.casecmp?(user_info['email']) }
     end
+
+    return user if user && !user.active?
 
     unless user
       auto_create = %w[1 true].include?(settings['oauth_auto_create'].to_s.downcase)

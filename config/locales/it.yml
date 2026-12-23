@@ -105,7 +105,7 @@ it:
     label_update_existing: "Aggiorna gli utenti esistenti"
     hint_update_existing: "Sincronizza nome, email e campi personalizzati mappati a ogni accesso"
     label_match_by_email: "Match users by email"
-    hint_match_by_email: "Allow existing accounts to be linked when emails match but logins differ"
+    hint_match_by_email: "Collega gli account esistenti quando l'e-mail corrisponde ma il login è diverso; solo se il provider conferma l'indirizzo (email_verified)"
     label_default_groups: "ID gruppi predefiniti"
     placeholder_default_groups: "1,2,3"
     hint_default_groups: "Elenco di ID gruppo assegnati ai nuovi utenti, separati da virgole"

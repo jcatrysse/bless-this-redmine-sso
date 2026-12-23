@@ -105,7 +105,7 @@ de:
     label_update_existing: "Bestehende Benutzer aktualisieren"
     hint_update_existing: "Name, E-Mail und gemappte benutzerdefinierte Felder bei jeder Anmeldung synchronisieren"
     label_match_by_email: "Match users by email"
-    hint_match_by_email: "Allow existing accounts to be linked when emails match but logins differ"
+    hint_match_by_email: "Bestehende Konten verknüpfen, wenn die E-Mail-Adresse übereinstimmt, der Login aber abweicht; nur wenn der Provider die Adresse bestätigt (email_verified)"
     label_default_groups: "Standard-Gruppen-IDs"
     placeholder_default_groups: "1,2,3"
     hint_default_groups: "Kommagetrennte Liste von Gruppen-IDs, die neuen Benutzern zugewiesen werden"

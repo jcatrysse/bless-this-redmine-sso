@@ -105,7 +105,7 @@ nl:
     label_update_existing: "Bestaande gebruikers bijwerken"
     hint_update_existing: "Synchroniseer naam, e-mail en gekoppelde aangepaste velden bij elke login"
     label_match_by_email: "Match users by email"
-    hint_match_by_email: "Allow existing accounts to be linked when emails match but logins differ"
+    hint_match_by_email: "Koppel bestaande accounts als het e-mailadres overeenkomt maar de login verschilt; alleen als de provider het adres bevestigt (email_verified)"
     label_default_groups: "Standaard groep-ID's"
     placeholder_default_groups: "1,2,3"
     hint_default_groups: "Komma-gescheiden lijst van groep-ID's voor nieuw aangemaakte gebruikers"

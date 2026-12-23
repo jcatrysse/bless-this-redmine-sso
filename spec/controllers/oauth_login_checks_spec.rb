@@ -251,4 +251,57 @@ RSpec.describe OauthController, type: :controller do
       expect(session[:user_id]).to eq(user.id)
     end
   end
+
+  describe 'matching by email' do
+    let(:user) { create_user }
+
+    before { settings['oauth_match_by_email'] = '1' }
+
+    it 'needs an address that the provider has verified' do
+      [{}, { 'email_verified' => false }, { 'email_verified' => 'false' }].each do |verified|
+        sso_login({ 'sub' => 's-1', 'preferred_username' => 'unknown', 'email' => user.mail }.merge(verified))
+        expect(session[:user_id]).to be_nil, verified.inspect
+        expect(flash[:error]).to eq(message(:flash_authentication_failed))
+      end
+    end
+
+    it 'does not take the verification for an address from another field' do
+      settings['oauth_email_field'] = 'mail'
+      sso_login({ 'sub' => 's-1', 'preferred_username' => 'unknown', 'mail' => user.mail, 'email' => 'x@example.net', 'email_verified' => true })
+      expect(session[:user_id]).to be_nil
+    end
+
+    it 'finds the user by a verified address' do
+      sso_login({ 'sub' => 's-1', 'preferred_username' => 'unknown', 'email' => user.mail.upcase, 'email_verified' => true })
+      expect(session[:user_id]).to eq(user.id)
+    end
+  end
+
+  # MySQL and MariaDB compare without accents, PostgreSQL does not.
+  describe 'a login or address that differs in an accent' do
+    let(:user) { create_user(login: "sso_accent_#{SecureRandom.hex(4)}", mail: "accent_#{SecureRandom.hex(4)}@example.net") }
+
+    %w[0 1].each do |case_insensitive|
+      it "is another login (case-insensitive matching: #{case_insensitive})" do
+        settings['oauth_case_insensitive_login'] = case_insensitive
+        sso_login({ 'sub' => 's-1', 'preferred_username' => user.login.sub('accent', 'accént') })
+        expect(session[:user_id]).to be_nil
+      end
+    end
+
+    it 'is another address' do
+      settings['oauth_match_by_email'] = '1'
+      sso_login({ 'sub' => 's-1', 'preferred_username' => 'unknown', 'email' => user.mail.sub('accent', 'accént'), 'email_verified' => true })
+      expect(session[:user_id]).to be_nil
+    end
+  end
+
+  it 'changes nothing on a locked account' do
+    user = create_user
+    user.update!(status: User::STATUS_LOCKED)
+    sso_login({ 'sub' => 's-1', 'preferred_username' => user.login, 'given_name' => 'New', 'email' => 'new@example.net' })
+    expect(session[:user_id]).to be_nil
+    expect(flash[:error]).to eq(message(:flash_user_inactive))
+    expect(User.find(user.id)).to have_attributes(firstname: 'First', mail: user.mail, last_login_on: nil)
+  end
 end

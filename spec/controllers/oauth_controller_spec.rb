@@ -1103,7 +1103,7 @@ if defined?(OauthController) && defined?(Setting)
           'oauth_match_by_email' => '1'
         }
 
-        user_info = { 'login' => "new_#{SecureRandom.hex(4)}", 'email' => email }
+        user_info = { 'login' => "new_#{SecureRandom.hex(4)}", 'email' => email, 'email_verified' => true }
         user = controller.send(:find_or_create_user, user_info)
 
         expect(user).to eq(existing)

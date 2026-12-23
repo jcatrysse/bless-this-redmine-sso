@@ -270,7 +270,7 @@ through SSO restarts it.
 
 ## Two-Factor Authentication
 
-With **Bypass Redmine MFA** on (the default, under the User Provisioning settings), an SSO login does not ask for Redmine's own two-factor authentication: leave it on when the provider already asks for a second factor. With the option off, a user who has two-factor authentication in Redmine gets Redmine's page for the code after the SSO login and is signed in only with a valid code, as after a password login; where Redmine requires it and the user has none, Redmine asks to activate it. To switch it off, use the settings page or run `rake redmine:bless_this_sso:disable_bypass_twofa` (or set `OAUTH_BYPASS_TWOFA=0` when using the `configure` task).
+With **Bypass Redmine MFA** on (the default, under the User Provisioning settings), an SSO login does not ask for Redmine's own two-factor authentication: leave it on when the provider already asks for a second factor. With the option off, a user who has two-factor authentication in Redmine gets Redmine's page for the code after the SSO login and is signed in only with a valid code, as after a password login; the link and the profile are also taken over only then (custom fields only when they are short enough to keep until the code); where Redmine requires it and the user has none, Redmine asks to activate it. To switch it off, use the settings page or run `rake redmine:bless_this_sso:disable_bypass_twofa` (or set `OAUTH_BYPASS_TWOFA=0` when using the `configure` task).
 
 ## Logout Flow
 

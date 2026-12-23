@@ -567,6 +567,11 @@ class OauthController < ApplicationController
         # AccountControllerPatch#handle_active_user.
         return :identity_conflict unless linked || user.sso_identities.where(issuer: identity[:issuer]).empty?
 
+        # The session is a cookie of at most 4 KB.
+        if resolved_custom_fields.to_json.bytesize > 1500
+          Rails.logger.warn "SSO: custom fields of '#{user.login}' not updated, too long to keep until the two-factor code"
+          profile.delete(:custom_fields)
+        end
         session[:oauth_pending] = { user_id: user.id, identity: identity, profile: profile }
         return user
       end

@@ -21,6 +21,7 @@ RSpec.describe 'Two-factor authentication after an SSO login', type: :request do
   end
   let(:bypass) { '0' }
   let(:new_name) { 'Renamed' }
+  let(:about) { nil }
   let(:new_mail) { "new.#{user.login}@example.net" }
 
   before do
@@ -48,7 +49,8 @@ RSpec.describe 'Two-factor authentication after an SSO login', type: :request do
                          'exp' => Time.now.to_i + 300 }, secret, 'HS256')
     allow_any_instance_of(OauthController).to receive(:exchange_code_for_token).and_return('access_token' => 'at', 'id_token' => token)
     allow_any_instance_of(OauthController).to receive(:get_user_info).and_return(
-      'sub' => subject, 'preferred_username' => user.login, 'given_name' => new_name, 'email' => new_mail
+      'sub' => subject, 'preferred_username' => user.login, 'given_name' => new_name, 'email' => new_mail,
+      'about' => about
     )
     get '/oauth/callback', params: { state: query['state'], code: 'code' }
   end
@@ -130,6 +132,39 @@ RSpec.describe 'Two-factor authentication after an SSO login', type: :request do
       expect(response).to redirect_to('/login')
       expect(signed_in?).to be(false)
       expect(account.first(3)).to eq(['Two', "#{user.login}@example.net", false])
+    end
+  end
+
+  context 'with a custom field from the provider' do
+    let(:field) { UserCustomField.create!(name: "About #{SecureRandom.hex(4)}", field_format: 'text') }
+    let(:about) { 'short' }
+
+    before do
+      Setting.plugin_bless_this_redmine_sso =
+        Setting.plugin_bless_this_redmine_sso.merge("oauth_custom_field_#{field.id}" => 'about')
+    end
+
+    after { field.destroy }
+
+    def login_with_code
+      sso_login
+      expect(response).to redirect_to('/account/twofa/confirm')
+      post '/account/twofa', params: { twofa_code: ROTP::TOTP.new(totp_key).now }
+      expect(signed_in?).to be(true)
+      expect(account.first).to eq('Renamed')
+      User.find(user.id).custom_field_value(field)
+    end
+
+    it 'takes it over after the code' do
+      expect(login_with_code).to eq('short')
+    end
+
+    context 'when it does not fit in the session' do
+      let(:about) { SecureRandom.hex(4000) }
+
+      it 'signs in without it' do
+        expect(login_with_code).to be_blank
+      end
     end
   end
 

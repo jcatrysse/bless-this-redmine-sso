@@ -4,6 +4,14 @@
 <div class="box tabular">
   <h3><%= l(:label_oauth_sso_configuration, scope: :bless_this_redmine_sso) %></h3>
 
+  <% problems = oauth_flag.call('oauth_enabled') ? BlessThisRedmineSso::Connection.problems(@settings) : [] %>
+  <% if problems.any? %>
+    <div id="errorExplanation">
+      <%= l(:label_configuration_problems, scope: :bless_this_redmine_sso) %>
+      <ul><%= safe_join(problems.map { |problem| content_tag('li', problem) }) %></ul>
+    </div>
+  <% end %>
+
   <p>
     <%= content_tag 'label', l(:label_enable_oauth_sso, scope: :bless_this_redmine_sso) %>
     <%= check_box_tag('settings[oauth_enabled]', '1', oauth_flag.call('oauth_enabled')) %>
@@ -272,11 +280,11 @@
 
     <h5><%= l(:label_for_microsoft, scope: :bless_this_redmine_sso) %></h5>
     <ul>
-      <li><strong><%= l(:label_authorize_url, scope: :bless_this_redmine_sso) %>:</strong> https://login.microsoftonline.com/common/oauth2/v2.0/authorize</li>
-      <li><strong><%= l(:label_token_url, scope: :bless_this_redmine_sso) %>:</strong> https://login.microsoftonline.com/common/oauth2/v2.0/token</li>
-      <li><strong><%= l(:label_userinfo_url, scope: :bless_this_redmine_sso) %>:</strong> https://graph.microsoft.com/v1.0/me | https://graph.microsoft.com/oidc/userinfo</li>
+      <li><strong><%= l(:label_authorize_url, scope: :bless_this_redmine_sso) %>:</strong> https://login.microsoftonline.com/{tenant}/oauth2/v2.0/authorize</li>
+      <li><strong><%= l(:label_token_url, scope: :bless_this_redmine_sso) %>:</strong> https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token</li>
+      <li><strong><%= l(:label_userinfo_url, scope: :bless_this_redmine_sso) %>:</strong> https://graph.microsoft.com/v1.0/me</li>
       <li><strong><%= l(:label_expected_issuer, scope: :bless_this_redmine_sso) %>:</strong> https://login.microsoftonline.com/{tenant}/v2.0</li>
-      <li><strong><%= l(:label_jwks_url, scope: :bless_this_redmine_sso) %>:</strong> https://login.microsoftonline.com/common/discovery/v2.0/keys</li>
+      <li><strong><%= l(:label_jwks_url, scope: :bless_this_redmine_sso) %>:</strong> https://login.microsoftonline.com/{tenant}/discovery/v2.0/keys</li>
       <li><strong><%= l(:label_scope, scope: :bless_this_redmine_sso) %>:</strong> openid email profile offline_access User.Read</li>
     </ul>
   </div>
@@ -379,8 +387,9 @@
                 computed = 'https://accounts.google.com/.well-known/openid-configuration';
             } else if (provider === 'microsoft') {
                 var tenant = discoveryTenantInput ? discoveryTenantInput.value.trim() : '';
-                if (!tenant) { tenant = 'common'; }
-                computed = 'https://login.microsoftonline.com/' + encodeURIComponent(tenant) + '/v2.0/.well-known/openid-configuration';
+                if (tenant) {
+                    computed = 'https://login.microsoftonline.com/' + encodeURIComponent(tenant) + '/v2.0/.well-known/openid-configuration';
+                }
             } else if (provider === 'casdoor') {
                 var base = discoveryBaseInput ? discoveryBaseInput.value.trim() : '';
                 if (base) {

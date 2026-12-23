@@ -180,14 +180,7 @@ class OauthController < ApplicationController
     settings = Setting.plugin_bless_this_redmine_sso
     return false unless %w[1 true].include?(settings['oauth_enabled'].to_s.downcase)
 
-    required_settings = [
-      'oauth_client_id',
-      'oauth_client_secret',
-      'oauth_authorize_url',
-      'oauth_token_url',
-      'oauth_userinfo_url'
-    ]
-    required_settings.all? { |setting| settings[setting].present? }
+    BlessThisRedmineSso::Connection.problems(settings).empty?
   end
 
   def exchange_code_for_token(code)
@@ -247,7 +240,11 @@ class OauthController < ApplicationController
 
     raise IdTokenValidationError, l(:error_id_token_missing, scope: :bless_this_redmine_sso) if id_token.blank?
 
-    expected_issuer = settings['oauth_expected_issuer'].presence
+    expected_issuer = settings['oauth_expected_issuer']
+    unless BlessThisRedmineSso::Connection.valid_issuer?(expected_issuer)
+      raise IdTokenValidationError, l(:error_id_token_invalid_issuer, scope: :bless_this_redmine_sso)
+    end
+
     expected_audience = settings['oauth_expected_client_id'].presence || settings['oauth_client_id'].presence
 
     begin
@@ -261,12 +258,12 @@ class OauthController < ApplicationController
 
     options = {
       verify_aud: expected_audience.present?,
-      verify_iss: expected_issuer.present?,
+      verify_iss: true,
+      iss: expected_issuer,
       verify_expiration: true,
       verify_iat: false
     }
     options[:aud] = expected_audience if expected_audience.present?
-    options[:iss] = expected_issuer if expected_issuer.present?
 
     case algorithm
     when 'HS256', 'HS384', 'HS512'
@@ -275,7 +272,7 @@ class OauthController < ApplicationController
         raise IdTokenValidationError, l(:error_id_token_missing_secret, scope: :bless_this_redmine_sso)
       end
       payload, = JWT.decode(id_token, secret, true, options.merge(algorithm: algorithm))
-      payload
+      check_claims(payload)
     when 'RS256'
       jwks_url = settings['oauth_jwks_url'].to_s
       if jwks_url.blank?
@@ -289,7 +286,7 @@ class OauthController < ApplicationController
 
       jwk = fetch_jwk_for_kid(jwks_url, kid)
       payload, = JWT.decode(id_token, jwk.public_key, true, options.merge(algorithm: 'RS256'))
-      payload
+      check_claims(payload)
     else
       raise IdTokenValidationError, l(:error_id_token_unsupported_algorithm, scope: :bless_this_redmine_sso, algorithm: algorithm)
     end
@@ -303,6 +300,20 @@ class OauthController < ApplicationController
     raise IdTokenValidationError, l(:error_id_token_signature, scope: :bless_this_redmine_sso)
   rescue JWT::DecodeError => e
     raise IdTokenValidationError, e.message
+  end
+
+  # The checks that JWT.decode does not do itself; returns the claims.
+  def check_claims(claims)
+    if (tenant = BlessThisRedmineSso::Connection.entra_tenant(claims['iss']))
+      if claims['tid'].blank?
+        raise IdTokenValidationError, l(:error_id_token_missing_claim, scope: :bless_this_redmine_sso, claim: 'tid')
+      end
+      unless claims['tid'].to_s.casecmp?(tenant)
+        raise IdTokenValidationError, l(:error_id_token_invalid_tenant, scope: :bless_this_redmine_sso)
+      end
+    end
+
+    claims
   end
 
   def fetch_jwk_for_kid(jwks_url, kid)

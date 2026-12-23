@@ -110,4 +110,62 @@ RSpec.describe OauthController, type: :controller do
       expect(defaults['oauth_login_field'].split(',')).to eq(%w[preferred_username sub login userPrincipalName])
     end
   end
+  describe 'the issuer' do
+    let(:tenant) { '11111111-2222-3333-4444-555555555555' }
+
+    it 'is required to start a login' do
+      settings['oauth_expected_issuer'] = ''
+      Setting.plugin_bless_this_redmine_sso = settings
+      get :authorize
+      expect(response).to redirect_to(signin_path)
+      expect(flash[:error]).to eq(message(:flash_oauth_not_configured))
+    end
+
+    it 'is required to accept an id_token' do
+      user = create_user
+      Setting.plugin_bless_this_redmine_sso = settings.merge('oauth_expected_issuer' => '')
+      token = JWT.encode({ 'iss' => 'https://other.example.com', 'aud' => 'cid', 'sub' => 's-1',
+                           'exp' => Time.now.to_i + 300 }, rsa_key, 'RS256', kid: jwk.kid)
+      allow(controller).to receive(:exchange_code_for_token).and_return('access_token' => 'at', 'id_token' => token)
+      allow(controller).to receive(:load_jwks_keys).and_return([jwk.export])
+      allow(controller).to receive(:get_user_info).and_return('sub' => 's-1', 'preferred_username' => user.login)
+      get :callback, params: { state: 'st', code: 'code' }, session: { oauth_state: 'st' }
+      expect(session[:user_id]).to be_nil
+      expect(flash[:error]).to include(message(:error_id_token_invalid_issuer))
+    end
+
+    %w[common organizations consumers example.onmicrosoft.com].each do |name|
+      it "of Microsoft cannot be #{name}" do
+        settings['oauth_expected_issuer'] = "https://login.microsoftonline.com/#{name}/v2.0"
+        Setting.plugin_bless_this_redmine_sso = settings
+        get :authorize
+        expect(response).to redirect_to(signin_path)
+        expect(BlessThisRedmineSso::Connection.problems(settings))
+          .to eq([message(:problem_issuer_tenant, setting: message(:label_expected_issuer))])
+      end
+    end
+
+    context 'of one Microsoft tenant' do
+      let(:issuer) { "https://login.microsoftonline.com/#{tenant}/v2.0" }
+      let(:user_info) { { 'sub' => 's-1', 'preferred_username' => create_user.login } }
+      let(:oid) { SecureRandom.uuid }
+
+      it 'accepts a token of that tenant' do
+        sso_login(user_info, claims: { 'tid' => tenant, 'oid' => oid })
+        expect(session[:user_id]).to eq(created_users.last.id)
+      end
+
+      it 'refuses a token that names another tenant' do
+        sso_login(user_info, claims: { 'tid' => SecureRandom.uuid, 'oid' => oid })
+        expect(session[:user_id]).to be_nil
+        expect(flash[:error]).to include(message(:error_id_token_invalid_tenant))
+      end
+
+      it 'refuses a token without a tenant' do
+        sso_login(user_info, claims: { 'oid' => oid })
+        expect(session[:user_id]).to be_nil
+        expect(flash[:error]).to include(message(:error_id_token_missing_claim, claim: 'tid'))
+      end
+    end
+  end
 end

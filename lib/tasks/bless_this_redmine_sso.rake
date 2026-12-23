@@ -176,7 +176,13 @@ namespace :redmine do
       Setting.plugin_bless_this_redmine_sso = settings
       Setting.clear_cache
 
-      puts "✓ OAuth SSO configured successfully"
+      problems = BlessThisRedmineSso::Connection.problems(settings)
+      if problems.any?
+        puts "⚠️  OAuth SSO saved, but logins are refused until this is corrected:"
+        problems.each { |problem| puts "   #{problem}" }
+      else
+        puts "✓ OAuth SSO configured successfully"
+      end
       puts ""
       puts "Configuration:"
       puts "  Provider Name: #{settings['oauth_provider_name']}"
@@ -487,11 +493,10 @@ namespace :redmine do
       end
       
       # Test required settings
-      required_settings = %w[oauth_client_id oauth_client_secret oauth_authorize_url oauth_token_url oauth_userinfo_url]
-      missing_settings = required_settings.select { |setting| settings[setting].blank? }
-      
-      if missing_settings.any?
-        puts "❌ Missing required settings: #{missing_settings.join(', ')}"
+      problems = BlessThisRedmineSso::Connection.problems(settings)
+
+      if problems.any?
+        puts "❌ #{problems.join("\n❌ ")}"
         exit 1
       end
       
@@ -529,10 +534,9 @@ namespace :redmine do
         exit 1
       end
 
-      required_settings = %w[oauth_client_id oauth_client_secret oauth_authorize_url oauth_token_url oauth_userinfo_url]
-      missing = required_settings.select { |s| settings[s].blank? }
-      if missing.any?
-        puts "❌ Missing required settings: #{missing.join(', ')}"
+      problems = BlessThisRedmineSso::Connection.problems(settings)
+      if problems.any?
+        puts "❌ #{problems.join("\n❌ ")}"
         exit 1
       end
 
@@ -676,7 +680,7 @@ namespace :redmine do
       puts ""
       puts "Discovery tuning and endpoint overrides:"
       puts "  OAUTH_PROVIDER                          - Discovery preset (google, microsoft, casdoor, custom)"
-      puts "  OAUTH_TENANT / OAUTH_MICROSOFT_TENANT   - Microsoft tenant ID or domain"
+      puts "  OAUTH_TENANT / OAUTH_MICROSOFT_TENANT   - Microsoft tenant ID or domain (one tenant)"
       puts "  OAUTH_BASE_URL / OAUTH_CASDOOR_BASE_URL - Base URL for Casdoor discovery"
       puts "  OAUTH_DISCOVERY_URL                     - Explicit discovery document URL"
       puts "  OAUTH_AUTHORIZE_URL                     - Authorization endpoint override"

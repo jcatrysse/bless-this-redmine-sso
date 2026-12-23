@@ -27,7 +27,10 @@ module BlessThisRedmineSso
     class Error < StandardError; end
 
     DEFAULT_SCOPE = 'openid email profile'
+    MULTI_TENANT = %w[common organizations consumers].freeze
     DESIRED_SCOPES = %w[openid email profile offline_access].freeze
+
+    TENANT_REQUIRED = "Microsoft tenant is required (ID or domain, not 'common', 'organizations' or 'consumers')"
 
     PROVIDERS = {
       'google' => {
@@ -39,8 +42,9 @@ module BlessThisRedmineSso
       'microsoft' => {
         name: 'Microsoft Entra ID',
         discovery_url: lambda { |options|
-          tenant = (options[:tenant] || options[:microsoft_tenant]).to_s.strip
-          tenant = 'common' if tenant.empty?
+          tenant = Discovery.microsoft_tenant(options)
+          raise Error, Discovery::TENANT_REQUIRED unless tenant
+
           "https://login.microsoftonline.com/#{tenant}/v2.0/.well-known/openid-configuration"
         },
         scope: 'openid email profile offline_access User.Read',
@@ -50,10 +54,11 @@ module BlessThisRedmineSso
           # userPrincipalName, the login field of the microsoft preset.
           settings['oauth_userinfo_url'] = 'https://graph.microsoft.com/v1.0/me'
           settings['oauth_scope'] = 'openid email profile offline_access User.Read'
-          tenant = (options[:tenant] || options[:microsoft_tenant]).to_s.strip
-          tenant = 'common' if tenant.empty?
           issuer = metadata['issuer'].to_s
-          unless issuer.empty?
+          if issuer.match?(/\{tenant(id)?\}/)
+            tenant = Discovery.microsoft_tenant(options)
+            raise Error, Discovery::TENANT_REQUIRED unless tenant
+
             settings['oauth_expected_issuer'] = issuer.gsub('{tenantid}', tenant).gsub('{tenant}', tenant)
           end
         end
@@ -101,6 +106,12 @@ module BlessThisRedmineSso
           provider: provider_key,
           metadata: metadata
         }
+      end
+
+      # The one tenant that was asked for, nil when it is empty or stands for many.
+      def microsoft_tenant(options)
+        tenant = (options[:tenant] || options[:microsoft_tenant]).to_s.strip
+        tenant unless tenant.empty? || MULTI_TENANT.include?(tenant.downcase)
       end
 
       private

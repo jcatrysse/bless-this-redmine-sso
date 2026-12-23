@@ -70,6 +70,19 @@ RSpec.describe BlessThisRedmineSso::Discovery do
       expect(result[:settings]['oauth_provider_name']).to eq('Microsoft Entra ID')
     end
 
+    ['', 'common', 'Organizations', 'consumers'].each do |tenant|
+      it "asks for one microsoft tenant instead of #{tenant.inspect}" do
+        stub_response({ 'issuer' => 'https://login.microsoftonline.com/{tenantid}/v2.0',
+                        'authorization_endpoint' => 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
+                        'token_endpoint' => 'https://login.microsoftonline.com/common/oauth2/v2.0/token' }.to_json)
+
+        ['', 'https://login.microsoftonline.com/common/v2.0/.well-known/openid-configuration'].each do |url|
+          expect { described_class.discover(provider: 'microsoft', tenant: tenant, discovery_url: url) }
+            .to raise_error(described_class::Error, /tenant is required/)
+        end
+      end
+    end
+
     it 'returns warnings when discovery omits optional endpoints' do
       metadata = {
         'authorization_endpoint' => 'https://id.example.com/authorize',

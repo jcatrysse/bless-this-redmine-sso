@@ -28,6 +28,7 @@ if defined?(OauthController) && defined?(Setting)
           Setting.plugin_bless_this_redmine_sso = {
             'oauth_enabled' => '1',
             'oauth_authorize_url' => 'https://example.com/authorize',
+            'oauth_expected_issuer' => 'https://issuer.example',
             'oauth_client_id' => 'cid',
             'oauth_redirect_uri' => 'http://test.host/oauth/callback',
             'oauth_scope' => 'openid',
@@ -70,6 +71,7 @@ if defined?(OauthController) && defined?(Setting)
           Setting.plugin_bless_this_redmine_sso = {
             'oauth_enabled' => '1',
             'oauth_authorize_url' => 'https://example.com/authorize',
+            'oauth_expected_issuer' => 'https://issuer.example',
             'oauth_client_id' => 'cid',
             'oauth_redirect_uri' => 'http://test.host/oauth/callback',
             'oauth_scope' => 'openid',
@@ -93,6 +95,7 @@ if defined?(OauthController) && defined?(Setting)
           Setting.plugin_bless_this_redmine_sso = {
             'oauth_enabled' => '1',
             'oauth_authorize_url' => 'https://example.com/authorize',
+            'oauth_expected_issuer' => 'https://issuer.example',
             'oauth_client_id' => 'cid',
             'oauth_redirect_uri' => 'http://test.host/oauth/callback',
             'oauth_scope' => 'openid',

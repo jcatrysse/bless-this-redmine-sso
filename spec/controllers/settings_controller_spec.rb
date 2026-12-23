@@ -39,6 +39,18 @@ if defined?(SettingsController) && defined?(Setting)
       flags.each { |f| expect(checkbox(f)['checked']).not_to be_nil, "#{f} should be checked" }
     end
 
+    it 'says what is wrong with the connection, only when SSO is enabled' do
+      Setting.plugin_bless_this_redmine_sso = { 'oauth_enabled' => '1', 'oauth_client_id' => 'cid' }
+      get :plugin, params: { id: 'bless_this_redmine_sso' }
+      problems = Nokogiri::HTML(response.body).css('#errorExplanation li').map(&:text)
+      expect(problems).to eq(['Client Secret: not filled in', 'Authorization URL: not filled in', 'Token URL: not filled in',
+                              'User Info URL: not filled in', 'Expected issuer: not filled in'])
+
+      Setting.plugin_bless_this_redmine_sso = { 'oauth_enabled' => '0' }
+      get :plugin, params: { id: 'bless_this_redmine_sso' }
+      expect(Nokogiri::HTML(response.body).css('#errorExplanation')).to be_empty
+    end
+
     it 'renders missing flags unchecked' do
       Setting.plugin_bless_this_redmine_sso = { 'oauth_provider_name' => 'X' }
       get :plugin, params: { id: 'bless_this_redmine_sso' }

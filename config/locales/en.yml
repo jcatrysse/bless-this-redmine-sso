@@ -41,6 +41,8 @@ en:
     placeholder_client_id: "your-client-id"
     label_client_secret: "Client Secret"
     placeholder_client_secret: "your-client-secret"
+    hint_client_secret_keep: "A secret is stored and is not shown; leave empty to keep it"
+    hint_client_secret_configuration: "Set in config/configuration.yml (%{key})"
     label_expected_issuer: "Expected issuer"
     placeholder_expected_issuer: "https://your-provider.com"
     hint_expected_issuer: "Required: issuer URL that must match the ID token. For Microsoft it contains the ID of your tenant: https://login.microsoftonline.com/<tenant ID>/v2.0"

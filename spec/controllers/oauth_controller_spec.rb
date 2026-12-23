@@ -472,6 +472,14 @@ if defined?(OauthController) && defined?(Setting)
         expect(@form_params).to include('code_verifier' => 'verifier')
       end
 
+      it 'sends the client secret from configuration.yml when it is there' do
+        Setting.plugin_bless_this_redmine_sso = { 'oauth_token_url' => 'https://example.com/token', 'oauth_client_secret' => 'secret' }
+        Redmine::Configuration.with('bless_this_sso_client_secret' => 'from-file') do
+          controller.send(:exchange_code_for_token, 'abc')
+        end
+        expect(@form_params).to include('client_secret' => 'from-file')
+      end
+
       it 'stores the id_token in the session when provided' do
         Setting.plugin_bless_this_redmine_sso = {
           'oauth_token_url' => 'https://example.com/token',

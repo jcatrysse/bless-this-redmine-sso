@@ -41,6 +41,8 @@ nl:
     placeholder_client_id: "je-client-id"
     label_client_secret: "Client Secret"
     placeholder_client_secret: "je-client-secret"
+    hint_client_secret_keep: "Er is een secret opgeslagen dat niet wordt getoond; laat leeg om het te behouden"
+    hint_client_secret_configuration: "Ingesteld in config/configuration.yml (%{key})"
     label_expected_issuer: "Verwachte issuer"
     placeholder_expected_issuer: "https://jouw-provider.com"
     hint_expected_issuer: "Verplicht: issuer-URL die moet overeenkomen in het ID-token. Voor Microsoft bevat die de ID van je tenant: https://login.microsoftonline.com/<tenant-ID>/v2.0"

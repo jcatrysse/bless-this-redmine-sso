@@ -8,9 +8,11 @@ module BlessThisRedmineSso
     # it is not unique, so it never identifies a login, whatever is configured.
     REFUSED_LOGIN_KEYS = %w[name].freeze
 
+    # Key in config/configuration.yml that takes precedence over the setting.
+    CLIENT_SECRET_KEY = 'bless_this_sso_client_secret'
+
     REQUIRED_SETTINGS = {
       'oauth_client_id' => :label_client_id,
-      'oauth_client_secret' => :label_client_secret,
       'oauth_authorize_url' => :label_authorize_url,
       'oauth_token_url' => :label_token_url,
       'oauth_userinfo_url' => :label_userinfo_url,
@@ -32,12 +34,22 @@ module BlessThisRedmineSso
     class << self
       # What keeps SSO logins from working safely, as translated messages.
       def problems(settings)
-        missing = REQUIRED_SETTINGS.reject { |key, _label| settings[key].present? }
-        problems = missing.map { |_key, label| problem(:problem_setting_missing, label) }
+        missing = REQUIRED_SETTINGS.reject { |key, _label| settings[key].present? }.values
+        missing << :label_client_secret if client_secret(settings).blank?
+        problems = missing.map { |label| problem(:problem_setting_missing, label) }
         issuer = settings['oauth_expected_issuer']
         problems << problem(:problem_issuer_tenant, :label_expected_issuer) if issuer.present? && !valid_issuer?(issuer)
         insecure = TLS_SETTINGS.select { |key, _label| settings[key].present? && !Discovery.secure_url?(settings[key]) }
         problems + insecure.map { |_key, label| problem(:problem_insecure_url, label) }
+      end
+
+      def client_secret(settings)
+        (configured_client_secret || settings['oauth_client_secret']).to_s
+      end
+
+      # The client secret in config/configuration.yml, nil when it is not there.
+      def configured_client_secret
+        Redmine::Configuration[CLIENT_SECRET_KEY].presence
       end
 
       # Every tenant shares the keys of Entra ID, so its issuer has to name one

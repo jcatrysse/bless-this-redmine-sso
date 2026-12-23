@@ -571,7 +571,7 @@ namespace :redmine do
         'code' => code,
         'redirect_uri' => redirect_uri,
         'client_id' => settings['oauth_client_id'],
-        'client_secret' => settings['oauth_client_secret']
+        'client_secret' => BlessThisRedmineSso::Connection.client_secret(settings)
       })
       res = http.request(req)
       if res.code.to_i >= 400

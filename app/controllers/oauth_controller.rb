@@ -208,7 +208,7 @@ class OauthController < ApplicationController
     params = {
       'grant_type' => 'authorization_code',
       'client_id' => settings['oauth_client_id'],
-      'client_secret' => settings['oauth_client_secret'],
+      'client_secret' => BlessThisRedmineSso::Connection.client_secret(settings),
       'code' => code,
       'redirect_uri' => redirect_uri
     }
@@ -282,7 +282,7 @@ class OauthController < ApplicationController
         raise IdTokenValidationError, l(:error_id_token_unsupported_algorithm, scope: :bless_this_redmine_sso, algorithm: algorithm)
       end
 
-      secret = settings['oauth_client_secret'].to_s
+      secret = BlessThisRedmineSso::Connection.client_secret(settings)
       if secret.blank?
         raise IdTokenValidationError, l(:error_id_token_missing_secret, scope: :bless_this_redmine_sso)
       end

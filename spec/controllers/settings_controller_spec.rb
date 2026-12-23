@@ -43,12 +43,57 @@ if defined?(SettingsController) && defined?(Setting)
       Setting.plugin_bless_this_redmine_sso = { 'oauth_enabled' => '1', 'oauth_client_id' => 'cid' }
       get :plugin, params: { id: 'bless_this_redmine_sso' }
       problems = Nokogiri::HTML(response.body).css('#errorExplanation li').map(&:text)
-      expect(problems).to eq(['Client Secret: not filled in', 'Authorization URL: not filled in', 'Token URL: not filled in',
-                              'User Info URL: not filled in', 'Expected issuer: not filled in'])
+      expect(problems).to eq(['Authorization URL: not filled in', 'Token URL: not filled in', 'User Info URL: not filled in',
+                              'Expected issuer: not filled in', 'Client Secret: not filled in'])
 
       Setting.plugin_bless_this_redmine_sso = { 'oauth_enabled' => '0' }
       get :plugin, params: { id: 'bless_this_redmine_sso' }
       expect(Nokogiri::HTML(response.body).css('#errorExplanation')).to be_empty
+    end
+
+    describe 'the client secret' do
+      let(:stored) { Setting.plugin_bless_this_redmine_sso['oauth_client_secret'] }
+
+      before { Setting.plugin_bless_this_redmine_sso = { 'oauth_client_id' => 'cid', 'oauth_client_secret' => 'stored-value' } }
+
+      def save(settings, id: 'bless_this_redmine_sso')
+        post :plugin, params: { id: id, settings: settings }
+        Setting.clear_cache
+      end
+
+      it 'is not in the page, which says that one is stored' do
+        get :plugin, params: { id: 'bless_this_redmine_sso' }
+        expect(response.body).not_to include('stored-value')
+        expect(response.body).to include(I18n.t(:hint_client_secret_keep, scope: :bless_this_redmine_sso))
+      end
+
+      it 'stays when the field is left empty' do
+        ['', '  '].each do |blank|
+          save({ 'oauth_client_id' => 'new-cid', 'oauth_client_secret' => blank })
+          expect(Setting.plugin_bless_this_redmine_sso).to include('oauth_client_id' => 'new-cid', 'oauth_client_secret' => 'stored-value')
+        end
+      end
+
+      it 'stays when the form has no such field' do
+        save({ 'oauth_client_id' => 'new-cid' })
+        expect(stored).to eq('stored-value')
+      end
+
+      it 'is replaced when a new one is filled in' do
+        save({ 'oauth_client_id' => 'cid', 'oauth_client_secret' => 'new-value' })
+        expect(stored).to eq('new-value')
+      end
+
+      it 'comes from configuration.yml when it is there, and the page only names the key' do
+        Redmine::Configuration.with('bless_this_sso_client_secret' => 'from-file') do
+          expect(BlessThisRedmineSso::Connection.client_secret('oauth_client_secret' => 'stored-value')).to eq('from-file')
+          get :plugin, params: { id: 'bless_this_redmine_sso' }
+          expect(response.body).not_to match(/from-file|stored-value/)
+          expect(response.body).to include('bless_this_sso_client_secret')
+          expect(Nokogiri::HTML(response.body).css("input[name='settings[oauth_client_secret]']")).to be_empty
+        end
+        expect(BlessThisRedmineSso::Connection.client_secret('oauth_client_secret' => 'stored-value')).to eq('stored-value')
+      end
     end
 
     it 'renders missing flags unchecked' do

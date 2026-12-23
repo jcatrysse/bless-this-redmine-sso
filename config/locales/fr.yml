@@ -41,6 +41,8 @@ fr:
     placeholder_client_id: "votre-client-id"
     label_client_secret: "Secret client"
     placeholder_client_secret: "votre-client-secret"
+    hint_client_secret_keep: "Un secret est enregistré et n'est pas affiché ; laisser vide pour le conserver"
+    hint_client_secret_configuration: "Défini dans config/configuration.yml (%{key})"
     label_expected_issuer: "Émetteur attendu"
     placeholder_expected_issuer: "https://votre-fournisseur.com"
     hint_expected_issuer: "Obligatoire : URL de l'émetteur devant correspondre dans l'ID token. Pour Microsoft, elle contient l'ID de votre tenant : https://login.microsoftonline.com/<ID du tenant>/v2.0"

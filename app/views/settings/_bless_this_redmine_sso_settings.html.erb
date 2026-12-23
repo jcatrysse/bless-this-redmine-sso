@@ -97,7 +97,14 @@
 
   <p>
     <%= content_tag 'label', l(:label_client_secret, scope: :bless_this_redmine_sso) + ':' %>
-    <%= password_field_tag 'settings[oauth_client_secret]', @settings['oauth_client_secret'], placeholder: l(:placeholder_client_secret, scope: :bless_this_redmine_sso) %>
+    <% if BlessThisRedmineSso::Connection.configured_client_secret %>
+      <em><%= l(:hint_client_secret_configuration, scope: :bless_this_redmine_sso, key: BlessThisRedmineSso::Connection::CLIENT_SECRET_KEY) %></em>
+    <% else %>
+      <%= password_field_tag 'settings[oauth_client_secret]', nil, placeholder: l(:placeholder_client_secret, scope: :bless_this_redmine_sso), autocomplete: 'new-password' %>
+      <% if @settings['oauth_client_secret'].present? %>
+        <em><%= l(:hint_client_secret_keep, scope: :bless_this_redmine_sso) %></em>
+      <% end %>
+    <% end %>
   </p>
 
   <h4><%= l(:label_oauth_endpoints, scope: :bless_this_redmine_sso) %></h4>

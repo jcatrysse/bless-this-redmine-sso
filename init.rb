@@ -43,5 +43,6 @@ end
 require_relative 'lib/bless_this_redmine_sso/hooks'
 require_relative 'lib/bless_this_redmine_sso/discovery'
 require_relative 'lib/bless_this_redmine_sso/patches/account_controller_patch'
-require_relative 'lib/bless_this_redmine_sso/patches/settings_controller_patch'
 require_relative 'lib/bless_this_redmine_sso/patches/user_patch'
+
+SettingsController.prepend(BlessThisRedmineSso::Patches::SettingsControllerPatch)

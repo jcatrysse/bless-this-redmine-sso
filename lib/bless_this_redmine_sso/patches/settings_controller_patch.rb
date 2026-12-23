@@ -16,7 +16,3 @@ module BlessThisRedmineSso
     end
   end
 end
-
-unless SettingsController < BlessThisRedmineSso::Patches::SettingsControllerPatch
-  SettingsController.prepend(BlessThisRedmineSso::Patches::SettingsControllerPatch)
-end

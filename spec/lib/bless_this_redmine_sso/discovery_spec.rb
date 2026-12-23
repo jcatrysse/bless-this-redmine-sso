@@ -82,6 +82,15 @@ RSpec.describe BlessThisRedmineSso::Discovery do
       expect(result[:settings]['oauth_provider_name']).to eq('Microsoft Entra ID')
     end
 
+    it 'reads the user from the Graph address of the cloud the tenant is in' do
+      base = 'https://login.microsoftonline.us/11111111-2222-3333-4444-555555555555'
+      stub_response({ 'authorization_endpoint' => "#{base}/oauth2/v2.0/authorize", 'token_endpoint' => "#{base}/oauth2/v2.0/token",
+                      'issuer' => "#{base}/v2.0", 'jwks_uri' => "#{base}/discovery/v2.0/keys",
+                      'userinfo_endpoint' => 'https://graph.microsoft.com/oidc/userinfo', 'msgraph_host' => 'graph.microsoft.us' }.to_json)
+      result = described_class.discover(provider: 'microsoft', discovery_url: "#{base}/v2.0/.well-known/openid-configuration")
+      expect(result[:settings]['oauth_userinfo_url']).to eq('https://graph.microsoft.us/v1.0/me')
+    end
+
     ['', 'common', 'Organizations', 'consumers'].each do |tenant|
       it "asks for one microsoft tenant instead of #{tenant.inspect}" do
         stub_response({ 'issuer' => 'https://login.microsoftonline.com/{tenantid}/v2.0',

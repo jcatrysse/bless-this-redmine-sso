@@ -52,7 +52,7 @@ module BlessThisRedmineSso
         after: lambda do |settings, metadata, options|
           # The endpoint from the discovery document does not return
           # userPrincipalName, the login field of the microsoft preset.
-          settings['oauth_userinfo_url'] = 'https://graph.microsoft.com/v1.0/me'
+          settings['oauth_userinfo_url'] = "https://#{metadata['msgraph_host'].presence || 'graph.microsoft.com'}/v1.0/me"
           settings['oauth_scope'] = 'openid email profile offline_access User.Read'
           issuer = metadata['issuer'].to_s
           if issuer.match?(/\{tenant(id)?\}/)

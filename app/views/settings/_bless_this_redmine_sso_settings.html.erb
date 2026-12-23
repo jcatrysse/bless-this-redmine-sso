@@ -22,11 +22,11 @@
     <p style="color: #856404; margin-bottom: 0;">
       <%= l(:warning_sso_only_tip_html, scope: :bless_this_redmine_sso).html_safe %>
     </p>
-    <pre style="background-color: #f8f9fa; padding: 10px; margin: 10px 0; border-radius: 3px; font-size: 12px;"><%= l(:warning_sso_only_command, scope: :bless_this_redmine_sso) %></pre>
+    <pre style="background-color: #f8f9fa; color: #333; white-space: pre-wrap; padding: 10px; margin: 10px 0; border-radius: 3px; font-size: 12px;"><%= l(:warning_sso_only_command, scope: :bless_this_redmine_sso) %></pre>
     <p style="color: #856404; margin-bottom: 0;">
       <%= l(:warning_sso_only_db_tip_html, scope: :bless_this_redmine_sso).html_safe %>
     </p>
-    <pre style="background-color: #f8f9fa; padding: 10px; margin: 10px 0; border-radius: 3px; font-size: 12px;"><%= l(:warning_sso_only_db_command, scope: :bless_this_redmine_sso) %></pre>
+    <pre style="background-color: #f8f9fa; color: #333; white-space: pre-wrap; padding: 10px; margin: 10px 0; border-radius: 3px; font-size: 12px;"><%= l(:warning_sso_only_db_command, scope: :bless_this_redmine_sso) %></pre>
     <p style="color: #856404; margin-bottom: 0;">
       <%= l(:warning_sso_only_footer_html, scope: :bless_this_redmine_sso).html_safe %>
     </p>
@@ -47,7 +47,7 @@
   <h4><%= l(:label_quick_setup, scope: :bless_this_redmine_sso) %></h4>
   <p class="info"><%= l(:hint_quick_setup_html, scope: :bless_this_redmine_sso).html_safe %></p>
 
-  <div class="oauth-discovery-wizard" style="background-color: #f8f9fa; padding: 15px; margin-bottom: 20px; border-radius: 4px;">
+  <div class="oauth-discovery-wizard" style="padding: 15px; margin-bottom: 20px; border-radius: 4px;">
     <p>
       <%= content_tag 'label', l(:label_provider_template, scope: :bless_this_redmine_sso) %>
       <%= select_tag 'oauth_discovery_provider', options_for_select([
@@ -76,7 +76,7 @@
     </p>
 
     <p>
-      <button type="button" class="button" id="oauth_discovery_button"><%= l(:button_load_from_discovery, scope: :bless_this_redmine_sso) %></button>
+      <button type="button" class="button" id="oauth_discovery_button" style="white-space: normal; height: auto;"><%= l(:button_load_from_discovery, scope: :bless_this_redmine_sso) %></button>
     </p>
 
     <div id="oauth_discovery_result" class="flash" style="display:none"></div>
@@ -263,7 +263,7 @@
 
   <h4><%= l(:label_example_configurations, scope: :bless_this_redmine_sso) %></h4>
 
-  <div style="background-color: #f8f9fa; padding: 15px; margin: 15px 0; border-radius: 4px;">
+  <div style="padding: 15px; margin: 15px 0; border-radius: 4px;">
     <h5><%= l(:label_for_casdoor, scope: :bless_this_redmine_sso) %></h5>
     <ul>
       <li><strong><%= l(:label_authorize_url, scope: :bless_this_redmine_sso) %>:</strong> http://localhost:8082/login/oauth/authorize</li>

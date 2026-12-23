@@ -647,12 +647,7 @@ if defined?(OauthController) && defined?(Setting)
           'exp' => (Time.now + 3600).to_i,
           'iat' => Time.now.to_i
         }
-        id_token = JWT.encode(id_token_payload, secret, 'HS256')
-        token_response = instance_double(
-          Net::HTTPResponse,
-          code: '200',
-          body: JSON.generate('access_token' => 'access-token', 'id_token' => id_token)
-        )
+        token_response = instance_double(Net::HTTPResponse, code: '200')
         allow(http_token).to receive(:request).and_return(token_response)
 
         get_request = instance_double(Net::HTTP::Get)
@@ -671,6 +666,10 @@ if defined?(OauthController) && defined?(Setting)
 
         get :authorize
         authorize_location = response.location
+        id_token_payload['nonce'] = session[:oauth_nonce]
+        id_token = JWT.encode(id_token_payload, secret, 'HS256')
+        allow(token_response).to receive(:body)
+          .and_return(JSON.generate('access_token' => 'access-token', 'id_token' => id_token))
         state = session[:oauth_state]
         code_verifier = session[:oauth_code_verifier]
 
@@ -779,6 +778,7 @@ if defined?(OauthController) && defined?(Setting)
           'iss' => issuer,
           'aud' => client_id,
           'sub' => 'user-1',
+          'nonce' => 'nonce-1',
           'exp' => (Time.now + 3600).to_i,
           'iat' => Time.now.to_i
         }
@@ -796,6 +796,7 @@ if defined?(OauthController) && defined?(Setting)
 
       before do
         Setting.plugin_bless_this_redmine_sso = plugin_settings
+        session[:oauth_nonce] = 'nonce-1'
       end
 
       it 'returns claims for a valid token' do

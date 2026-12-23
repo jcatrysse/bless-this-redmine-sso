@@ -128,7 +128,7 @@ namespace :redmine do
         'oauth_match_by_email' => ENV['OAUTH_MATCH_BY_EMAIL'] || '0',
         'oauth_case_insensitive_login' => ENV['OAUTH_CASE_INSENSITIVE_LOGIN'] || '1',
         'oauth_bypass_twofa' => ENV['OAUTH_BYPASS_TWOFA'] || '1',
-        'oauth_pkce' => ENV['OAUTH_PKCE'] || '0',
+        'oauth_pkce' => ENV['OAUTH_PKCE'] || '1',
         'oauth_default_groups' => ENV['OAUTH_DEFAULT_GROUPS'] || '',
         'oauth_mapping_preset' => preset,
         'oauth_login_field' => ENV['OAUTH_LOGIN_FIELD'] || preset_map['oauth_login_field'],
@@ -701,7 +701,7 @@ namespace :redmine do
       puts "  OAUTH_MATCH_BY_EMAIL         - Match users by email when logins differ (1 or 0)"
       puts "  OAUTH_CASE_INSENSITIVE_LOGIN - Ignore login casing when matching users (1 or 0)"
       puts "  OAUTH_BYPASS_TWOFA           - Skip Redmine two-factor activation (1 or 0)"
-      puts "  OAUTH_PKCE                   - Use PKCE code challenge (1 or 0)"
+      puts "  OAUTH_PKCE                   - Use PKCE code challenge (1 or 0, default 1)"
       puts ""
       puts "Example:"
       puts "  bundle exec rake redmine:bless_this_sso:configure \\"

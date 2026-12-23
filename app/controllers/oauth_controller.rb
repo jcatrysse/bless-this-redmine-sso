@@ -38,6 +38,8 @@ class OauthController < ApplicationController
     # Generate state parameter for security
     state = SecureRandom.hex(16)
     session[:oauth_state] = state
+    nonce = SecureRandom.hex(16)
+    session[:oauth_nonce] = nonce
 
     pkce_enabled = %w[1 true].include?(settings['oauth_pkce'].to_s.downcase)
     if pkce_enabled
@@ -51,7 +53,8 @@ class OauthController < ApplicationController
       redirect_uri: redirect_uri,
       scope: scope,
       response_type: 'code',
-      state: state
+      state: state,
+      nonce: nonce
     }
 
     if pkce_enabled
@@ -311,6 +314,11 @@ class OauthController < ApplicationController
 
   # The checks that JWT.decode does not do itself; returns the claims.
   def check_claims(claims)
+    nonce = session.delete(:oauth_nonce)
+    unless nonce.present? && claims['nonce'] == nonce
+      raise IdTokenValidationError, l(:error_id_token_invalid_nonce, scope: :bless_this_redmine_sso)
+    end
+
     if (tenant = BlessThisRedmineSso::Connection.entra_tenant(claims['iss']))
       if claims['tid'].blank?
         raise IdTokenValidationError, l(:error_id_token_missing_claim, scope: :bless_this_redmine_sso, claim: 'tid')

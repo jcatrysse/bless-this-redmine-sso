@@ -132,6 +132,7 @@ de:
     error_id_token_missing_claim: "ID-Token enthält den Claim %{claim} nicht"
     error_id_token_unsupported_algorithm: "Nicht unterstützter ID-Token-Algorithmus: %{algorithm}"
     error_id_token_invalid_issuer: "Unerwarteter Issuer im ID-Token"
+    error_id_token_invalid_nonce: "Unerwartete Nonce im ID-Token"
     error_id_token_invalid_tenant: "Unerwarteter Tenant im ID-Token"
     error_id_token_invalid_audience: "Unerwartete Audience im ID-Token"
     error_id_token_expired: "ID-Token ist abgelaufen"

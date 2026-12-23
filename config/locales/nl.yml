@@ -129,6 +129,7 @@ nl:
     error_id_token_missing_secret: "Clientsecret is vereist om met HMAC ondertekende ID-tokens te verifiëren"
     error_id_token_unsupported_algorithm: "Niet ondersteund ID-token-algoritme: %{algorithm}"
     error_id_token_invalid_issuer: "Onverwachte issuer in het ID-token"
+    error_id_token_invalid_nonce: "Onverwachte nonce in het ID-token"
     error_id_token_invalid_tenant: "Onverwachte tenant in het ID-token"
     error_id_token_invalid_audience: "Onverwachte audience in het ID-token"
     error_id_token_expired: "ID-token is verlopen"

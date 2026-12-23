@@ -193,4 +193,37 @@ RSpec.describe OauthController, type: :controller do
       expect { controller.send(:load_jwks_keys, 'http://id.example.com/jwks') }.to raise_error(/not an https/)
     end
   end
+
+  describe 'the nonce' do
+    it 'refuses an id_token of another login attempt' do
+      user = create_user
+      sso_login({ 'sub' => 's-1', 'preferred_username' => user.login }, claims: { 'nonce' => 'other' })
+      expect(session[:user_id]).to be_nil
+      expect(flash[:error]).to include(message(:error_id_token_invalid_nonce))
+    end
+
+    it 'refuses an id_token without one' do
+      user = create_user
+      sso_login({ 'sub' => 's-1', 'preferred_username' => user.login }, claims: { 'nonce' => nil })
+      expect(session[:user_id]).to be_nil
+      expect(flash[:error]).to include(message(:error_id_token_invalid_nonce))
+    end
+
+    it 'is new for every login and used once' do
+      Setting.plugin_bless_this_redmine_sso = settings
+      sent = Array.new(2) do
+        get :authorize
+        Rack::Utils.parse_nested_query(URI.parse(response.location).query)['nonce']
+      end
+      expect(sent).to all(match(/\A\h{32}\z/))
+      expect(sent.uniq.size).to eq(2)
+
+      sso_login({ 'sub' => 's-1', 'preferred_username' => create_user.login })
+      expect(session[:oauth_nonce]).to be_nil
+    end
+  end
+
+  it 'uses PKCE by default' do
+    expect(Setting.available_settings['plugin_bless_this_redmine_sso']['default']['oauth_pkce']).to be(true)
+  end
 end

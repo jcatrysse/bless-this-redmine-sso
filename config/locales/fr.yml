@@ -129,6 +129,7 @@ fr:
     error_id_token_missing_secret: "Le secret client est requis pour vérifier les ID tokens signés avec HMAC"
     error_id_token_unsupported_algorithm: "Algorithme d'ID token non pris en charge : %{algorithm}"
     error_id_token_invalid_issuer: "Émetteur inattendu dans l'ID token"
+    error_id_token_invalid_nonce: "Nonce inattendu dans l'ID token"
     error_id_token_invalid_tenant: "Tenant inattendu dans l'ID token"
     error_id_token_invalid_audience: "Audience inattendue dans l'ID token"
     error_id_token_expired: "L'ID token a expiré"

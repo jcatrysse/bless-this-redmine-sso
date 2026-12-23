@@ -226,4 +226,29 @@ RSpec.describe OauthController, type: :controller do
   it 'uses PKCE by default' do
     expect(Setting.available_settings['plugin_bless_this_redmine_sso']['default']['oauth_pkce']).to be(true)
   end
+
+  describe 'the id_token' do
+    %w[exp sub].each do |claim|
+      it "needs the claim #{claim}" do
+        user = create_user
+        sso_login({ 'sub' => 's-1', 'preferred_username' => user.login }, claims: { claim => nil })
+        expect(session[:user_id]).to be_nil
+        expect(flash[:error]).to include(message(:error_id_token_missing_claim, claim: claim))
+      end
+    end
+
+    it 'is not accepted with the client secret as key when the provider publishes keys' do
+      user = create_user
+      sso_login({ 'sub' => 's-1', 'preferred_username' => user.login }, key: settings['oauth_client_secret'], algorithm: 'HS256')
+      expect(session[:user_id]).to be_nil
+      expect(flash[:error]).to include(message(:error_id_token_unsupported_algorithm, algorithm: 'HS256'))
+    end
+
+    it 'is accepted with the client secret as key when no keys address is set' do
+      settings['oauth_jwks_url'] = ''
+      user = create_user
+      sso_login({ 'sub' => 's-1', 'preferred_username' => user.login }, key: settings['oauth_client_secret'], algorithm: 'HS256')
+      expect(session[:user_id]).to eq(user.id)
+    end
+  end
 end

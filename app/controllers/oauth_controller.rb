@@ -277,6 +277,11 @@ class OauthController < ApplicationController
 
     case algorithm
     when 'HS256', 'HS384', 'HS512'
+      # A provider that publishes keys signs with those, not with the secret.
+      if settings['oauth_jwks_url'].present?
+        raise IdTokenValidationError, l(:error_id_token_unsupported_algorithm, scope: :bless_this_redmine_sso, algorithm: algorithm)
+      end
+
       secret = settings['oauth_client_secret'].to_s
       if secret.blank?
         raise IdTokenValidationError, l(:error_id_token_missing_secret, scope: :bless_this_redmine_sso)
@@ -319,13 +324,14 @@ class OauthController < ApplicationController
       raise IdTokenValidationError, l(:error_id_token_invalid_nonce, scope: :bless_this_redmine_sso)
     end
 
-    if (tenant = BlessThisRedmineSso::Connection.entra_tenant(claims['iss']))
-      if claims['tid'].blank?
-        raise IdTokenValidationError, l(:error_id_token_missing_claim, scope: :bless_this_redmine_sso, claim: 'tid')
-      end
-      unless claims['tid'].to_s.casecmp?(tenant)
-        raise IdTokenValidationError, l(:error_id_token_invalid_tenant, scope: :bless_this_redmine_sso)
-      end
+    required = %w[exp sub]
+    required << 'tid' if (tenant = BlessThisRedmineSso::Connection.entra_tenant(claims['iss']))
+    if (missing = required.find { |claim| claims[claim].blank? })
+      raise IdTokenValidationError, l(:error_id_token_missing_claim, scope: :bless_this_redmine_sso, claim: missing)
+    end
+
+    if tenant && !claims['tid'].to_s.casecmp?(tenant)
+      raise IdTokenValidationError, l(:error_id_token_invalid_tenant, scope: :bless_this_redmine_sso)
     end
 
     claims

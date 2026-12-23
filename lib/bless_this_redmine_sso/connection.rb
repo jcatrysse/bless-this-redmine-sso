@@ -36,11 +36,11 @@ module BlessThisRedmineSso
       def problems(settings)
         missing = REQUIRED_SETTINGS.reject { |key, _label| settings[key].present? }.values
         missing << :label_client_secret if client_secret(settings).blank?
-        problems = missing.map { |label| problem(:problem_setting_missing, label) }
+        problems = missing.map { |label| Discovery.problem(:problem_setting_missing, setting: label) }
         issuer = settings['oauth_expected_issuer']
-        problems << problem(:problem_issuer_tenant, :label_expected_issuer) if issuer.present? && !valid_issuer?(issuer)
+        problems << Discovery.problem(:problem_issuer_tenant, setting: :label_expected_issuer) if issuer.present? && !valid_issuer?(issuer)
         insecure = TLS_SETTINGS.select { |key, _label| settings[key].present? && !Discovery.secure_url?(settings[key]) }
-        problems + insecure.map { |_key, label| problem(:problem_insecure_url, label) }
+        problems + insecure.map { |_key, label| Discovery.problem(:problem_insecure_url, setting: label) }
       end
 
       def client_secret(settings)
@@ -69,13 +69,6 @@ module BlessThisRedmineSso
       # The user info keys that may hold the login, in the configured order.
       def login_keys(settings)
         settings['oauth_login_field'].to_s.split(',').map(&:strip).reject(&:blank?) - REFUSED_LOGIN_KEYS
-      end
-
-      private
-
-      def problem(key, label)
-        scope = :bless_this_redmine_sso
-        I18n.t(key, scope: scope, setting: I18n.t(label, scope: scope))
       end
     end
   end

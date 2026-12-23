@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 module BlessThisRedmineSso
   module Patches
     # The settings form never shows the stored client secret, so an empty field

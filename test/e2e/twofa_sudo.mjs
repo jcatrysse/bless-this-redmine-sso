@@ -52,7 +52,7 @@ try {
   check(t, new URL(t.page.url()).pathname === '/account/twofa/confirm', `bypass off: asked for the code (at ${t.page.url()})`);
   check(t, (await loggedInAs(t.page)) === null, 'not signed in before the code');
   await t.shot('twofa-code-asked', 'User with 2FA, bypass off: after the SSO login core asks for the code, nobody is signed in yet');
-  await t.page.fill('#twofa_code', '000000');
+  await t.page.fill('#twofa_code', 'wrong');
   await t.page.click('#twofa_form input[type=submit]');
   await t.settle();
   check(t, (await loggedInAs(t.page)) === null, 'wrong code: not signed in');

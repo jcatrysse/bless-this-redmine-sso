@@ -31,7 +31,6 @@ module BlessThisRedmineSso
     DESIRED_SCOPES = %w[openid email profile offline_access].freeze
 
     LOCAL_HOSTS = %w[localhost 127.0.0.1 ::1].freeze
-    TENANT_REQUIRED = "Microsoft tenant is required (ID or domain, not 'common', 'organizations' or 'consumers')"
 
     PROVIDERS = {
       'google' => {
@@ -44,7 +43,7 @@ module BlessThisRedmineSso
         name: 'Microsoft Entra ID',
         discovery_url: lambda { |options|
           tenant = Discovery.microsoft_tenant(options)
-          raise Error, Discovery::TENANT_REQUIRED unless tenant
+          raise Error, Discovery.problem(:problem_tenant_missing) unless tenant
 
           "https://login.microsoftonline.com/#{tenant}/v2.0/.well-known/openid-configuration"
         },
@@ -58,7 +57,7 @@ module BlessThisRedmineSso
           issuer = metadata['issuer'].to_s
           if issuer.match?(/\{tenant(id)?\}/)
             tenant = Discovery.microsoft_tenant(options)
-            raise Error, Discovery::TENANT_REQUIRED unless tenant
+            raise Error, Discovery.problem(:problem_tenant_missing) unless tenant
 
             settings['oauth_expected_issuer'] = issuer.gsub('{tenantid}', tenant).gsub('{tenant}', tenant)
           end
@@ -90,7 +89,7 @@ module BlessThisRedmineSso
 
         url = build_discovery_url(provider_info, discovery_url, options)
         raise Error, 'Discovery URL is required' if url.blank?
-        raise Error, 'Discovery URL must be a valid https:// address' unless secure_url?(url)
+        raise Error, problem(:problem_insecure_url, setting: :label_discovery_url) unless secure_url?(url)
 
         metadata = fetch_metadata(url)
 
@@ -124,6 +123,12 @@ module BlessThisRedmineSso
       def microsoft_tenant(options)
         tenant = (options[:tenant] || options[:microsoft_tenant]).to_s.strip
         tenant unless tenant.empty? || MULTI_TENANT.include?(tenant.downcase)
+      end
+
+      # A translated message; setting is the key of the label it is about.
+      def problem(key, setting: nil)
+        scope = :bless_this_redmine_sso
+        I18n.t(key, scope: scope, setting: setting && I18n.t(setting, scope: scope))
       end
 
       private

@@ -95,6 +95,15 @@ RSpec.describe BlessThisRedmineSso::Discovery do
       end
     end
 
+    it 'refuses in the language of the user' do
+      I18n.with_locale(:nl) do
+        expect { described_class.discover(provider: 'microsoft', tenant: 'common') }
+          .to raise_error(described_class::Error, /Microsoft-tenant is verplicht/)
+        expect { described_class.discover(discovery_url: 'http://id.example.com/') }
+          .to raise_error(described_class::Error, 'Discovery-URL: moet met https:// beginnen')
+      end
+    end
+
     it 'only loads the discovery document over https or from this machine' do
       stub_response({ 'authorization_endpoint' => 'https://id.example.com/authorize',
                       'token_endpoint' => 'https://id.example.com/token' }.to_json)

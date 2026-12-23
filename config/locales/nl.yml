@@ -6,6 +6,7 @@ nl:
     problem_setting_missing: "%{setting}: niet ingevuld"
     problem_issuer_tenant: "%{setting}: gebruik de ID van één Microsoft-tenant, niet 'common', 'organizations', 'consumers' of een domeinnaam"
     problem_insecure_url: "%{setting}: moet met https:// beginnen"
+    problem_tenant_missing: "Microsoft-tenant is verplicht (ID of domein, niet 'common', 'organizations' of 'consumers')"
     label_enable_oauth_sso: "OAuth SSO inschakelen"
     warning_sso_only: "Waarschuwing: alleen-SSO modus"
     warning_sso_only_tip_html: "<strong>Het inschakelen van de alleen-SSO modus schakelt het standaard inlogformulier met gebruikersnaam/wachtwoord uit.</strong><br>Als je niet kunt inloggen via je OAuth-provider, kun je deze instelling uitschakelen via het rake-commando:"

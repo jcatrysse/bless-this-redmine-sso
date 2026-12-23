@@ -64,7 +64,7 @@ if defined?(SettingsController) && defined?(Setting)
       it 'is not in the page, which says that one is stored' do
         get :plugin, params: { id: 'bless_this_redmine_sso' }
         expect(response.body).not_to include('stored-value')
-        expect(response.body).to include(I18n.t(:hint_client_secret_keep, scope: :bless_this_redmine_sso))
+        expect(response.body).to include(I18n.t('bless_this_redmine_sso.hint_client_secret_keep'))
       end
 
       it 'stays when the field is left empty' do

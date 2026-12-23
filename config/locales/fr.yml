@@ -6,6 +6,7 @@ fr:
     problem_setting_missing: "%{setting} : non renseigné"
     problem_issuer_tenant: "%{setting} : utilisez l’ID d’un seul tenant Microsoft, et non 'common', 'organizations', 'consumers' ou un nom de domaine"
     problem_insecure_url: "%{setting} : doit commencer par https://"
+    problem_tenant_missing: "Le tenant Microsoft est obligatoire (ID ou domaine, et non 'common', 'organizations' ou 'consumers')"
     label_enable_oauth_sso: "Activer OAuth SSO"
     warning_sso_only: "Avertissement : mode SSO uniquement"
     warning_sso_only_tip_html: "<strong>L’activation du mode SSO uniquement désactivera le formulaire de connexion standard avec nom d’utilisateur/mot de passe.</strong><br>Si vous ne pouvez pas vous connecter via votre fournisseur OAuth, vous pouvez désactiver ce paramètre via la commande rake :"

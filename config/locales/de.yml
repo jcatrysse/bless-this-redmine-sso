@@ -6,6 +6,7 @@ de:
     problem_setting_missing: "%{setting}: nicht ausgefüllt"
     problem_issuer_tenant: "%{setting}: Verwende die ID eines einzelnen Microsoft-Tenants, nicht 'common', 'organizations', 'consumers' oder einen Domänennamen"
     problem_insecure_url: "%{setting}: muss mit https:// beginnen"
+    problem_tenant_missing: "Microsoft-Tenant ist erforderlich (ID oder Domäne, nicht 'common', 'organizations' oder 'consumers')"
     label_enable_oauth_sso: "OAuth SSO aktivieren"
     warning_sso_only: "Warnung: Nur-SSO-Modus"
     warning_sso_only_tip_html: "<strong>Das Aktivieren des Nur-SSO-Modus deaktiviert das Standardanmeldeformular mit Benutzername/Passwort.</strong><br>Wenn du dich nicht über deinen OAuth-Anbieter anmelden kannst, kannst du diese Einstellung über den Rake-Befehl deaktivieren:"

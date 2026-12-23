@@ -12,7 +12,7 @@ class OauthController < ApplicationController
   # Allow OAuth endpoints to be accessed without prior Redmine login
   skip_before_action :check_if_login_required, only: %i[authorize callback], raise: false
   before_action :require_admin, only: :discover if respond_to?(:before_action)
-  after_action :flag_refused_login, only: %i[authorize callback]
+  after_action :flag_refused_login, only: [:authorize, :callback]
   
   def authorize
     # Redirect to OAuth authorization endpoint

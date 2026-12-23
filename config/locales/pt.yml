@@ -73,7 +73,7 @@ pt:
     placeholder_logout_url: "https://seu-provedor.com/logout"
     hint_logout_url: "Exibido como link \"Logout SSO\" na página de login; o logout do Redmine não encerra a sessão do provedor"
     label_bypass_twofa: "Ignorar MFA do Redmine"
-    hint_bypass_twofa: "Pula as solicitações de ativação de dois fatores do Redmine para logins SSO"
+    hint_bypass_twofa: "Pula a autenticação de dois fatores do Redmine para logins SSO; se desativado, o Redmine pede o código após o login SSO, ou a ativação onde ela é obrigatória"
     label_user_mapping: "Mapeamento de usuário"
     label_mapping_preset: "Predefinição de mapeamento"
     label_generic_openid: "OpenID genérico"

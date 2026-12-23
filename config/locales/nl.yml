@@ -73,7 +73,7 @@ nl:
     placeholder_logout_url: "https://jouw-provider.com/logout"
     hint_logout_url: "Getoond als link \"SSO-afmelden\" op de inlogpagina; afmelden bij Redmine beëindigt de providersessie niet"
     label_bypass_twofa: "Redmine-MFA overslaan"
-    hint_bypass_twofa: "Sla Redmine's tweefactoractivatie over bij SSO-inloggen"
+    hint_bypass_twofa: "Sla Redmine's tweefactorauthenticatie over bij SSO-inloggen; indien uit vraagt Redmine na de SSO-login de code, of de activatie waar die verplicht is"
     label_user_mapping: "Gebruikerskoppeling"
     label_mapping_preset: "Koppelingsvoorinstelling"
     label_generic_openid: "Generieke OpenID"

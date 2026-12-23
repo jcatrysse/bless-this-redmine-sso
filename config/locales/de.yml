@@ -73,7 +73,7 @@ de:
     placeholder_logout_url: "https://dein-provider.com/logout"
     hint_logout_url: "Wird als Link \"SSO-Abmeldung\" auf der Anmeldeseite angezeigt; die Redmine-Abmeldung beendet die Provider-Sitzung nicht"
     label_bypass_twofa: "Redmine-MFA umgehen"
-    hint_bypass_twofa: "Redmine-Zwei-Faktor-Aktivierungsaufforderungen bei SSO-Anmeldungen überspringen"
+    hint_bypass_twofa: "Redmine-Zwei-Faktor-Authentifizierung bei SSO-Anmeldungen überspringen; wenn aus, fragt Redmine nach der SSO-Anmeldung den Code ab, oder die Aktivierung, wo sie vorgeschrieben ist"
     label_user_mapping: "Benutzermapping"
     label_mapping_preset: "Mapping-Voreinstellung"
     label_generic_openid: "Generisches OpenID"

@@ -73,7 +73,7 @@ fr:
     placeholder_logout_url: "https://votre-fournisseur.com/logout"
     hint_logout_url: "Affiché comme lien \"Déconnexion SSO\" sur la page de connexion ; la déconnexion de Redmine ne termine pas la session fournisseur"
     label_bypass_twofa: "Contourner la MFA de Redmine"
-    hint_bypass_twofa: "Ignore les invites d'activation à deux facteurs de Redmine pour les connexions SSO"
+    hint_bypass_twofa: "Ignore l'authentification à deux facteurs de Redmine pour les connexions SSO ; si désactivé, Redmine demande le code après la connexion SSO, ou l'activation là où elle est obligatoire"
     label_user_mapping: "Mappage utilisateur"
     label_mapping_preset: "Préréglage de mappage"
     label_generic_openid: "OpenID générique"

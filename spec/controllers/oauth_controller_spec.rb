@@ -132,6 +132,7 @@ if defined?(OauthController) && defined?(Setting)
           'User',
           errors: errors,
           active?: true,
+          twofa_active?: false,
           login: 'user-1',
           save!: true
         )
@@ -165,6 +166,7 @@ if defined?(OauthController) && defined?(Setting)
           'User',
           errors: errors,
           active?: true,
+          twofa_active?: false,
           login: 'user-1',
           save!: true
         )
@@ -198,6 +200,7 @@ if defined?(OauthController) && defined?(Setting)
           'User',
           errors: errors,
           active?: true,
+          twofa_active?: false,
           login: 'user-1',
           save!: true
         )
@@ -667,7 +670,7 @@ if defined?(OauthController) && defined?(Setting)
         allow(http_userinfo).to receive(:request).and_return(userinfo_response)
 
         errors = double('errors', any?: false, full_messages: [])
-        user = double('User', errors: errors, active?: true, save!: true, login: 'user-123', id: 42)
+        user = double('User', errors: errors, active?: true, twofa_active?: false, save!: true, login: 'user-123', id: 42)
         allow(user).to receive(:last_login_on=)
         captured_logged_user = nil
         allow(controller).to receive(:logged_user=) { |value| captured_logged_user = value }

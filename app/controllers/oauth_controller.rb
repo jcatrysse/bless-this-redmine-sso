@@ -140,6 +140,12 @@ class OauthController < ApplicationController
               user.save!
               back_url = session.delete(:oauth_back_url)
               redirect_target = back_url && validate_back_url(back_url)
+              bypass_twofa = %w[1 true].include?(settings['oauth_bypass_twofa'].to_s.downcase)
+              if !bypass_twofa && user.twofa_active?
+                user.mark_as_bless_this_sso_user!
+                start_twofa_confirmation(user, redirect_target)
+                return
+              end
               self.logged_user = user
               # The provider login counts as re-authentication, like a
               # password login in core: start sudo mode (Jan, 2026-10-07).
@@ -148,7 +154,7 @@ class OauthController < ApplicationController
               # password management for this account from now on.
               user.mark_as_bless_this_sso_user! if user.is_a?(User)
               session[:oauth_logged_in] = true
-              session.delete(:must_activate_twofa) if %w[1 true].include?(settings['oauth_bypass_twofa'].to_s.downcase)
+              session.delete(:must_activate_twofa) if bypass_twofa
               Rails.logger.info "Successful OAuth authentication for '#{user.login}' from #{request.remote_ip}"
               redirect_to(redirect_target || my_page_path)
             else
@@ -179,6 +185,20 @@ class OauthController < ApplicationController
   end
 
   private
+
+  # Hands over to core's second step (AccountController#twofa), which asks for
+  # the code and only then signs the user in. Same session as core prepares
+  # after a password (AccountController#setup_twofa_session).
+  def start_twofa_confirmation(user, back_url)
+    session.delete(:oauth_id_token)
+    session[:twofa_session_token] = Token.create(user: user, action: 'twofa_session').value
+    session[:twofa_tries_counter] = 1
+    session[:twofa_back_url] = back_url
+    session[:twofa_autologin] = nil
+    twofa = Redmine::Twofa.for_user(user)
+    flash[:notice] = l('twofa_code_sent') if twofa.send_code(controller: 'account', action: 'twofa')
+    redirect_to account_twofa_confirm_path
+  end
 
   def oauth_configured?
     settings = Setting.plugin_bless_this_redmine_sso

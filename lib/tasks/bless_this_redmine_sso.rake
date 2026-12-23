@@ -343,7 +343,7 @@ namespace :redmine do
       Rake::Task['redmine:bless_this_sso:status'].invoke
     end
 
-    desc "Enable bypass of Redmine two-factor activation"
+    desc "Enable bypass of Redmine two-factor authentication"
     task :enable_bypass_twofa => :environment do
       puts "Enabling bypass of Redmine MFA..."
 
@@ -357,7 +357,7 @@ namespace :redmine do
       Rake::Task['redmine:bless_this_sso:status'].invoke
     end
 
-    desc "Disable bypass of Redmine two-factor activation"
+    desc "Disable bypass of Redmine two-factor authentication"
     task :disable_bypass_twofa => :environment do
       puts "Disabling bypass of Redmine MFA..."
 
@@ -656,8 +656,8 @@ namespace :redmine do
       puts "  rake redmine:bless_this_sso:disable_match_by_email         - Do not match by email"
       puts "  rake redmine:bless_this_sso:enable_case_insensitive_login  - Ignore login casing when matching"
       puts "  rake redmine:bless_this_sso:disable_case_insensitive_login - Require exact login casing"
-      puts "  rake redmine:bless_this_sso:enable_bypass_twofa            - Skip Redmine MFA activation"
-      puts "  rake redmine:bless_this_sso:disable_bypass_twofa           - Require Redmine MFA activation"
+      puts "  rake redmine:bless_this_sso:enable_bypass_twofa            - Skip Redmine MFA"
+      puts "  rake redmine:bless_this_sso:disable_bypass_twofa           - Ask for Redmine MFA"
       puts "  rake redmine:bless_this_sso:enable_pkce                    - Use PKCE code challenge"
       puts "  rake redmine:bless_this_sso:disable_pkce                   - Do not use PKCE"
       puts "  rake redmine:bless_this_sso:reset                          - Reset configuration"
@@ -700,7 +700,7 @@ namespace :redmine do
       puts "  OAUTH_UPDATE_EXISTING        - Update existing users (1 or 0)"
       puts "  OAUTH_MATCH_BY_EMAIL         - Match users by verified email when logins differ (1 or 0)"
       puts "  OAUTH_CASE_INSENSITIVE_LOGIN - Ignore login casing when matching users (1 or 0)"
-      puts "  OAUTH_BYPASS_TWOFA           - Skip Redmine two-factor activation (1 or 0)"
+      puts "  OAUTH_BYPASS_TWOFA           - Skip Redmine two-factor authentication (1 or 0)"
       puts "  OAUTH_PKCE                   - Use PKCE code challenge (1 or 0, default 1)"
       puts ""
       puts "Example:"

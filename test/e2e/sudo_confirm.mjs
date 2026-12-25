@@ -23,7 +23,7 @@ async function openMyAccount() {
   await t.page.waitForSelector('#my_account_form');
 }
 async function openSettings() {
-  await t.page.click('#top-menu a.administration');
+  await t.page.locator('a[href$="/admin"]:visible').first().click();
   await t.page.click('#admin-menu a.settings');
   await t.settle();
 }

@@ -35,6 +35,8 @@ export const IDENTITIES = {
   admin: { sub: 'sub-admin', preferred_username: 'admin', email: 'admin@example.net', given_name: 'Redmine', family_name: 'E2E' },
   badsig: { sub: 'sub-badsig', preferred_username: 'sso.badsig', email: 'sso.badsig@example.net', given_name: 'Bad', family_name: 'Signature', badSignature: true },
   badnonce: { sub: 'sub-manager', preferred_username: 'manager', email: 'manager@example.net', badNonce: true },
+  noauthtime: { sub: 'sub-newbie', preferred_username: 'sso.newbie', email: 'sso.newbie@example.net', noAuthTime: true },
+  longago: { sub: 'sub-newbie', preferred_username: 'sso.newbie', email: 'sso.newbie@example.net', authAge: 3600 },
   otherinfo: { sub: 'sub-otherinfo', preferred_username: 'manager', email: 'manager@example.net', tokenSub: 'sub-someone-else' },
 };
 
@@ -81,6 +83,7 @@ export async function startIdp() {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       return res.end(`<!doctype html><title>FakeIdP</title><style>body{font-family:sans-serif;margin:2em}code{background:#eee}</style>
 <h1>FakeIdP sign-in</h1><p>Request from <code>${esc(q.client_id)}</code>, prompt=<code id="prompt">${esc(q.prompt || '(none)')}</code>,
+max_age=<code id="max-age">${esc(q.max_age || '(none)')}</code>,
 PKCE <code id="pkce">${esc(q.code_challenge_method || 'off')}</code>, scope <code>${esc(q.scope)}</code></p>
 <p>Sign in as:</p><ul>${rows}</ul><p><a id="deny" href="/approve?${new URLSearchParams({ ...q, who: '', deny: '<b>access_denied</b>' })}">Deny</a></p>`);
     }
@@ -112,13 +115,16 @@ PKCE <code id="pkce">${esc(q.code_challenge_method || 'off')}</code>, scope <cod
       tokens.set(access, claims);
       return json(res, 200, {
         access_token: access, token_type: 'Bearer', expires_in: 300,
-        id_token: idToken({ sub: claims.tokenSub || claims.sub, email: claims.email, nonce: claims.badNonce ? 'of-another-login' : grant.nonce }, claims.badSignature ? rogue : privateKey),
+        id_token: idToken({
+          sub: claims.tokenSub || claims.sub, email: claims.email, nonce: claims.badNonce ? 'of-another-login' : grant.nonce,
+          ...(claims.noAuthTime ? {} : { auth_time: Math.floor(Date.now() / 1000) - (claims.authAge || 0) }),
+        }, claims.badSignature ? rogue : privateKey),
       });
     }
     if (url.pathname === '/userinfo') {
       const claims = tokens.get((req.headers.authorization || '').replace(/^Bearer /, ''));
       if (!claims) return json(res, 401, { error: 'invalid_token' });
-      const { badSignature, badNonce, tokenSub, ...rest } = claims;
+      const { badSignature, badNonce, noAuthTime, authAge, tokenSub, ...rest } = claims;
       return json(res, 200, rest);
     }
     if (url.pathname === '/logout') {

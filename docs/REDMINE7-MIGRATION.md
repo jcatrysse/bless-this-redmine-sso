@@ -192,6 +192,7 @@ permissions; everything is admin-only or anonymous/login related.
 | Sign out: Redmine session only, POST only, no prompt=login, provider not contacted (Q2) | account menu > Sign out | logout.mjs | logout-get-logout-form, -account-menu, -sign-out-redmine-only, -next-login-no-prompt |
 | "SSO Logout" link to the provider logout URL (the way to end the IdP session) | login page header | logout.mjs | logout-login-page-sso-logout-link, -sso-logout-link-followed, -no-logout-url |
 | Sudo mode started by the SSO login (Q1); no rights without admin | admin pages after an SSO login | twofa_sudo.mjs | twofa_sudo-sudo-sso-admin, -sudo-sso-only-admin, -sudo-no-rights-manager |
+| Confirm sudo mode at the provider: page, dialog, settings page (GET), password next to it; refused: another person, no or an old auth_time, another nonce, Deny; no button without a link or with the plugin off | every page behind sudo mode, My account | sudo_confirm.mjs | sudo_confirm-* (9) |
 | No local password management for SSO users (Q3): My account, /my/password, lost password; password users unchanged; admin recovery; SSO off | My account, /my/password, /account/lost_password, Administration > Users | password.mjs | password-* (8) |
 | Bypass Redmine MFA on/off (off: 2FA activation opens thanks to Q1) | SSO login with 2FA required | twofa_sudo.mjs | twofa_sudo-twofa-bypass-on, -off |
 | Rake tasks (configure, status, test, enable/disable, SSO-only, flags, help, reset) | `rake redmine:bless_this_sso:*` | rake_tasks.mjs | rake_tasks-after-*, rake_tasks-output.txt |
@@ -238,6 +239,9 @@ Actions the person doing the upgrade must take, or know about, for this plugin:
   has a line for each link (`SSO user linked`, `SSO admin linked`). To remove a link:
   `rake redmine:bless_this_sso:unlink LOGIN=...`.
 - A successful SSO login starts sudo mode (Q1); SSO admins need no local password.
+- Users with a linked identity can confirm sudo mode at the provider. For Microsoft, add the optional
+  claim `auth_time` (ID token) to the app registration first, and check on staging that its value
+  changes with every confirmation. See README "Confirming at the provider".
 - Accounts become "SSO users" (no local password management) at their first SSO login after the upgrade, not before (Q3). To exempt one, see README "Passwords of SSO users".
 - If SSO-only was ever turned off with the old SQL from the settings page: that statement never matched; check `rake redmine:bless_this_sso:status`. Use the corrected statement (settings page, README) or `rake redmine:bless_this_sso:disable_sso_only`.
 - Behaviour changes users may notice: "Sign out" no longer redirects to the provider logout URL, it ends the Redmine session only (Q2); the "SSO Logout" link on the login page ends the provider session. SSO users no longer see "Change password" (Q3). A GET on /logout no longer signs SSO users out (core confirmation form instead).

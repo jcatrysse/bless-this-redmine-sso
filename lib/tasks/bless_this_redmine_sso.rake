@@ -128,6 +128,7 @@ namespace :redmine do
         'oauth_match_by_email' => ENV['OAUTH_MATCH_BY_EMAIL'] || '0',
         'oauth_case_insensitive_login' => ENV['OAUTH_CASE_INSENSITIVE_LOGIN'] || '1',
         'oauth_bypass_twofa' => ENV['OAUTH_BYPASS_TWOFA'] || '1',
+        'oauth_sudo_max_age' => ENV['OAUTH_SUDO_MAX_AGE'] || '5',
         'oauth_pkce' => ENV['OAUTH_PKCE'] || '1',
         'oauth_default_groups' => ENV['OAUTH_DEFAULT_GROUPS'] || '',
         'oauth_mapping_preset' => preset,
@@ -710,6 +711,7 @@ namespace :redmine do
       puts "  OAUTH_MATCH_BY_EMAIL         - Match users by verified email when logins differ (1 or 0)"
       puts "  OAUTH_CASE_INSENSITIVE_LOGIN - Ignore login casing when matching users (1 or 0)"
       puts "  OAUTH_BYPASS_TWOFA           - Skip Redmine two-factor authentication (1 or 0)"
+      puts "  OAUTH_SUDO_MAX_AGE           - Maximum age in minutes of a sign-in that confirms sudo mode (1 to 60, default 5)"
       puts "  OAUTH_PKCE                   - Use PKCE code challenge (1 or 0, default 1)"
       puts ""
       puts "Example:"

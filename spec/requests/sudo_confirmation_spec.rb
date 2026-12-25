@@ -1,0 +1,357 @@
+# frozen_string_literal: true
+
+require_relative '../rails_helper'
+require 'jwt'
+require 'securerandom'
+
+# Core's sudo form, the button for users who sign in at the provider, and the
+# way back, over the real routes and sessions; only the HTTP calls to the
+# provider are replaced.
+RSpec.describe 'Confirming sudo mode at the provider', type: :request do
+  include ActiveSupport::Testing::TimeHelpers
+
+  let(:secret) { 'client-secret-of-32-characters-xx' }
+  let(:issuer) { 'https://id.example.com' }
+  let(:settings) do
+    {
+      'oauth_enabled' => '1', 'oauth_client_id' => 'cid', 'oauth_client_secret' => secret,
+      'oauth_provider_name' => 'Example ID',
+      'oauth_authorize_url' => 'https://id.example.com/authorize', 'oauth_token_url' => 'https://id.example.com/token',
+      'oauth_userinfo_url' => 'https://id.example.com/userinfo', 'oauth_expected_issuer' => issuer,
+      'oauth_login_field' => 'preferred_username', 'oauth_pkce' => '1'
+    }
+  end
+  let(:password) { 'Passw0rd!Passw0rd' }
+  let(:user) { create_user }
+  let(:new_mail) { "new.#{user.login}@example.net" }
+  let(:sudo_mode) { true }
+
+  before do
+    allow(Redmine::SudoMode).to receive(:enabled?).and_return(sudo_mode)
+    Setting.plugin_bless_this_redmine_sso = settings
+    SsoIdentity.link(user, issuer: issuer, subject: 'sub-1')
+    post '/login', params: { username: user.login, password: password }
+    # The sudo window that the login opened passes.
+    travel 16.minutes
+    @sudo_before = session[:sudo_timestamp]
+  end
+
+  after do
+    travel_back
+    created_users.each(&:destroy)
+  end
+
+  def created_users
+    @created_users ||= []
+  end
+
+  def create_user
+    user = User.new(firstname: 'Sudo', lastname: 'User', language: 'en')
+    user.login = "sso_sudo_#{SecureRandom.hex(4)}"
+    user.mail = "#{user.login}@example.net"
+    user.password = user.password_confirmation = password
+    user.save!
+    created_users << user
+    user
+  end
+
+  def change_mail(params = {})
+    put '/my/account', params: { user: { mail: new_mail, firstname: 'Changed' } }.merge(params)
+  end
+
+  def page
+    Nokogiri::HTML(response.body)
+  end
+
+  def fields_of(form)
+    form.css('input[name]').to_h { |input| [input['name'], input['value']] }
+  end
+
+  def press_button(sudo_action = nil)
+    sudo_action ||= fields_of(page.at_css('#sso-sudo-form'))['sudo_action']
+    post '/oauth/sudo', params: { sudo_action: sudo_action }
+    @request_to_provider = Rack::Utils.parse_nested_query(URI.parse(response.location).query) if response.redirect?
+  end
+
+  # The provider sends the browser back; claims that are nil are left out.
+  def come_back(claims: {}, key: secret, state: @request_to_provider['state'])
+    payload = { 'iss' => issuer, 'aud' => 'cid', 'sub' => 'sub-1', 'nonce' => @request_to_provider['nonce'],
+                'exp' => Time.now.to_i + 300, 'auth_time' => Time.now.to_i }.merge(claims).compact
+    allow_any_instance_of(OauthController).to receive(:exchange_code_for_token)
+      .and_return('access_token' => 'at', 'id_token' => JWT.encode(payload, key, 'HS256'))
+    get '/oauth/callback', params: { state: state, code: 'code' }
+  end
+
+  def submit_action
+    form = page.at_css('#sso-sudo-continue')
+    fields = fields_of(form)
+    process(fields.delete('_method').downcase.to_sym, form['action'], params: Rack::Utils.parse_nested_query(fields.to_query))
+  end
+
+  def sudo_form?
+    page.at_css('#sudo_password').present?
+  end
+
+  def expect_refusal(message)
+    expect(page.at_css('#flash_error').text).to include(message)
+    expect(page.css('script').text).not_to include('sso-sudo-continue')
+    expect(session[:sudo_timestamp]).to eq(@sudo_before)
+    submit_action
+    expect(sudo_form?).to be(true)
+    expect(user.reload.mail).not_to eq(new_mail)
+  end
+
+  describe 'the button' do
+    it 'is on the sudo form next to the password' do
+      change_mail
+      expect(sudo_form?).to be(true)
+      expect(page.at_css('#sudo-form input[name="user[mail]"]')['value']).to eq(new_mail)
+      expect(page.at_css('#sso-sudo-submit')['value']).to eq('Confirm with Example ID')
+      expect(user.reload.mail).not_to eq(new_mail)
+    end
+
+    it 'is in the dialog too' do
+      post "/users/#{user.id}/email_addresses", params: { email_address: { address: new_mail } }, xhr: true
+      expect(response.media_type).to eq('text/javascript')
+      expect(response.body).to include('sudo_password').and include('sso-sudo-submit')
+    end
+
+    it 'sends what was filled in unreadable, because requests are logged' do
+      change_mail
+      expect(page.at_css('#sso-sudo-form').to_html).not_to include(new_mail)
+    end
+
+    it 'is not there for a user without a linked identity' do
+      SsoIdentity.unlink(user.login)
+      change_mail
+      expect(sudo_form?).to be(true)
+      expect(response.body).not_to include('sso-sudo')
+      post '/oauth/sudo', params: { sudo_action: 'x' }
+      expect(response).to have_http_status(:forbidden)
+    end
+
+    it 'is not there for an identity of another issuer' do
+      Setting.plugin_bless_this_redmine_sso = settings.merge('oauth_expected_issuer' => 'https://other.example.com')
+      change_mail
+      expect(response.body).not_to include('sso-sudo')
+    end
+
+    it 'is not there when the plugin is off or not configured' do
+      [{ 'oauth_enabled' => '0' }, { 'oauth_token_url' => '' }].each do |change|
+        Setting.plugin_bless_this_redmine_sso = settings.merge(change)
+        change_mail
+        expect(sudo_form?).to be(true)
+        expect(response.body).not_to include('sso-sudo')
+      end
+    end
+
+    context 'with sudo mode off' do
+      let(:sudo_mode) { false }
+
+      it 'is not there, nor is the form' do
+        change_mail
+        expect(response).to redirect_to('/my/account')
+        expect(user.reload.mail).to eq(new_mail)
+        post '/oauth/sudo', params: { sudo_action: 'x' }
+        expect(response).to have_http_status(:forbidden)
+      end
+    end
+  end
+
+  it 'leaves the confirmation with the password as it is' do
+    change_mail(sudo_password: 'wrong')
+    expect(sudo_form?).to be(true)
+    expect(page.at_css('#sso-sudo-submit')).to be_present
+    change_mail(sudo_password: password)
+    expect(user.reload.mail).to eq(new_mail)
+  end
+
+  it 'asks the provider for a new sign-in, with nothing about the action in the address' do
+    change_mail
+    press_button
+    expect(response.location).to start_with('https://id.example.com/authorize?')
+    expect(@request_to_provider).to include('prompt' => 'login', 'max_age' => '0', 'code_challenge_method' => 'S256')
+    expect(@request_to_provider.keys).to match_array(
+      %w[client_id redirect_uri scope response_type state nonce prompt max_age code_challenge code_challenge_method]
+    )
+    expect(CGI.unescape(response.location)).not_to include(new_mail)
+    expect(session[:oauth_sudo].to_json).not_to include(new_mail)
+  end
+
+  it 'works without PKCE' do
+    Setting.plugin_bless_this_redmine_sso = settings.merge('oauth_pkce' => '0')
+    change_mail
+    press_button
+    expect(@request_to_provider.keys.grep(/code_challenge/)).to be_empty
+    come_back
+    expect(session[:sudo_timestamp]).to be > @sudo_before
+  end
+
+  it 'starts sudo mode after the sign-in and submits the action again' do
+    change_mail
+    press_button
+    before = user.reload.attributes
+    come_back
+    expect(response).to have_http_status(:ok)
+    expect(user.reload.attributes).to eq(before)
+    expect(session[:sudo_timestamp]).to be > @sudo_before
+    expect(page.at_css('#sso-sudo-continue')['action']).to eq('/my/account')
+    expect(fields_of(page.at_css('#sso-sudo-continue'))).to include('_method' => 'PUT', 'user[mail]' => new_mail)
+
+    submit_action
+    expect(response).to redirect_to('/my/account')
+    expect(user.reload).to have_attributes(mail: new_mail, firstname: 'Changed')
+  end
+
+  it 'gives the answer as a page when the action came from a dialog' do
+    post "/users/#{user.id}/email_addresses.js", params: { email_address: { address: new_mail } }, xhr: true
+    sudo_action = response.body[/name=\\"sudo_action\\" value=\\"([^"\\]+)/, 1]
+    press_button(sudo_action)
+    come_back
+    submit_action
+    expect(response).to redirect_to("/users/#{user.id}/email_addresses")
+    expect(user.reload.mails).to include(new_mail)
+  end
+
+  describe 'a refused sign-in' do
+    before do
+      change_mail
+      press_button
+    end
+
+    it 'of another user' do
+      SsoIdentity.link(create_user, issuer: issuer, subject: 'sub-2')
+      come_back(claims: { 'sub' => 'sub-2' })
+      expect_refusal('not linked to this Redmine user')
+    end
+
+    it 'of somebody Redmine does not know' do
+      come_back(claims: { 'sub' => 'sub-3' })
+      expect_refusal('not linked to this Redmine user')
+      expect(SsoIdentity.where(subject: 'sub-3')).to be_empty
+    end
+
+    it 'without auth_time' do
+      come_back(claims: { 'auth_time' => nil })
+      expect_refusal('does not say when you signed in')
+    end
+
+    it 'with an auth_time that is not a time' do
+      come_back(claims: { 'auth_time' => Time.now.to_i.to_s })
+      expect_refusal('does not say when you signed in')
+    end
+
+    it 'from too long ago' do
+      come_back(claims: { 'auth_time' => Time.now.to_i - 301 })
+      expect_refusal('too long ago')
+    end
+
+    it 'from the future' do
+      come_back(claims: { 'auth_time' => Time.now.to_i + 120 })
+      expect_refusal('too long ago')
+    end
+
+    it 'with another nonce' do
+      come_back(claims: { 'nonce' => 'another' })
+      expect_refusal('nonce')
+    end
+
+    it 'with another signature' do
+      come_back(key: 'another-secret-of-32-characters-xx')
+      expect_refusal('signature')
+    end
+
+    it 'for another application' do
+      come_back(claims: { 'aud' => 'other' })
+      expect_refusal('audience')
+    end
+
+    it 'of another issuer' do
+      come_back(claims: { 'iss' => 'https://other.example.com' })
+      expect_refusal('issuer')
+    end
+
+    it 'that the user cancelled at the provider' do
+      get '/oauth/callback', params: { state: @request_to_provider['state'], error: '<b>access_denied</b>' }
+      expect_refusal('<b>access_denied</b>')
+    end
+
+    it 'with another state' do
+      come_back(state: 'another')
+      expect(response).to redirect_to('/login')
+      expect(session[:sudo_timestamp]).to eq(@sudo_before)
+    end
+  end
+
+  it 'takes the tolerance from the settings' do
+    Setting.plugin_bless_this_redmine_sso = settings.merge('oauth_sudo_max_age' => '10')
+    change_mail
+    press_button
+    come_back(claims: { 'auth_time' => Time.now.to_i - 590 })
+    expect(session[:sudo_timestamp]).to be > @sudo_before
+  end
+
+  it 'uses 5 minutes when the tolerance is not usable' do
+    expect([nil, '', '0', '-3', '61', 'x', '1', '60'].map do |value|
+      BlessThisRedmineSso::SudoConfirmation.max_age('oauth_sudo_max_age' => value)
+    end).to eq([5, 5, 5, 5, 5, 5, 1, 60])
+  end
+
+  it 'counts once' do
+    change_mail
+    press_button
+    come_back
+    confirmed = session[:sudo_timestamp]
+    travel 1.minute
+    come_back
+    expect(response).to redirect_to('/login')
+    expect(session[:sudo_timestamp]).to eq(confirmed)
+  end
+
+  it 'is not taken for a login' do
+    change_mail
+    press_button
+    post '/logout'
+    come_back
+    expect(response).to redirect_to('/login')
+    expect(session[:user_id]).to be_nil
+  end
+
+  it 'only takes an action that this user was asked to confirm' do
+    change_mail
+    sudo_action = fields_of(page.at_css('#sso-sudo-form'))['sudo_action']
+    other = create_user
+    SsoIdentity.link(other, issuer: issuer, subject: 'sub-2')
+    post '/logout'
+    post '/login', params: { username: other.login, password: password }
+    [sudo_action, 'x', nil].each do |value|
+      post '/oauth/sudo', params: { sudo_action: value }
+      expect(response).to have_http_status(422)
+      expect(session[:oauth_sudo]).to be_nil
+    end
+  end
+
+  it 'refuses an action that has waited too long' do
+    change_mail
+    press_button
+    travel 16.minutes
+    come_back
+    expect(response).to have_http_status(422)
+    expect(session[:sudo_timestamp]).to eq(@sudo_before)
+  end
+
+  it 'says so when the action does not fit in the session' do
+    big = SecureRandom.hex(40_000)
+    change_mail(big: big)
+    sudo_action = fields_of(page.at_css('#sso-sudo-form'))['sudo_action']
+    post '/oauth/sudo', params: { sudo_action: sudo_action }
+    expect(response).to have_http_status(422)
+    expect(response.body).to include('too large to confirm')
+  end
+
+  it 'asks to sign in first' do
+    post '/logout'
+    post '/oauth/sudo', params: { sudo_action: 'x' }
+    expect(response).to redirect_to(%r{/login})
+  end
+end

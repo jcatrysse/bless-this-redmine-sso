@@ -55,6 +55,8 @@
 - Admin menu icon on Redmine 6+.
 - End-to-end scenarios against a fake OpenID provider (`test/e2e`).
 
+- A button "Confirm with" (name of the provider) where Redmine asks for the password again (sudo mode), for users with a linked identity: a new sign-in at the provider confirms the action. The provider has to send `auth_time` in the id_token; the setting "Maximum age of a confirmation" says how old it may be (5 minutes by default).
+
 ### Identity checks
 Run `redmine:plugins:migrate`, then open the settings page: it lists the settings that have to be corrected before SSO logins work again.
 

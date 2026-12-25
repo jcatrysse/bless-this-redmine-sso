@@ -44,6 +44,12 @@
     <em><%= l(:hint_bypass_twofa, scope: :bless_this_redmine_sso) %></em>
   </p>
 
+  <p>
+    <%= content_tag 'label', l(:label_sudo_max_age, scope: :bless_this_redmine_sso) + ':' %>
+    <%= number_field_tag 'settings[oauth_sudo_max_age]', BlessThisRedmineSso::SudoConfirmation.max_age(@settings), min: 1, max: 60 %>
+    <em><%= l(:hint_sudo_max_age, scope: :bless_this_redmine_sso) %></em>
+  </p>
+
   <h4><%= l(:label_quick_setup, scope: :bless_this_redmine_sso) %></h4>
   <p class="info"><%= l(:hint_quick_setup_html, scope: :bless_this_redmine_sso).html_safe %></p>
 

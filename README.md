@@ -10,6 +10,7 @@ A comprehensive OAuth/OpenID Connect SSO plugin for Redmine that supports any OA
 - **Admin Configuration**: Easy setup through Redmine's admin interface
 - **Security Features**: Signed ID token bound to the login attempt (issuer, audience, nonce, expiry), PKCE, endpoints over https only
 - **Linked Accounts**: An account belongs to one identity at the provider, whatever its login or address becomes
+- **Confirming sensitive actions**: Where Redmine asks for the password again, a new sign-in at the provider does as well
 - **MFA Bypass**: SSO logins skip Redmine's MFA prompts (configurable)
 - **Provider Examples**: Pre-configured examples for popular providers
 
@@ -129,6 +130,7 @@ All specs live inside the plugin's `spec/` directory and require the Rails test 
 - `OAUTH_FIELD_PRESET` - mapping preset (`generic`, `microsoft`, `google`, `casdoor`).
 - `OAUTH_LOGIN_FIELD`, `OAUTH_EMAIL_FIELD`, `OAUTH_FIRSTNAME_FIELD`, `OAUTH_LASTNAME_FIELD` - override user attribute mappings.
 - `OAUTH_AUTO_CREATE`, `OAUTH_UPDATE_EXISTING`, `OAUTH_MATCH_BY_EMAIL`, `OAUTH_BYPASS_TWOFA`, `OAUTH_PKCE` - set to `1` or `0` to toggle provisioning options.
+- `OAUTH_SUDO_MAX_AGE` - how many minutes ago the sign-in to confirm sudo mode may be (1 to 60, default 5).
 - `OAUTH_CASE_INSENSITIVE_LOGIN` - set to `1` (default) or `0` to control case-insensitive login matching.
 - `OAUTH_DEFAULT_GROUPS` - comma-separated Redmine group IDs assigned to new users.
 - `OAUTH_REDIRECT_URI` - force a specific callback URL (leave blank to auto-generate).
@@ -265,8 +267,29 @@ bundle exec rails runner -e production "u = User.find_by_login('jdoe'); u.pref[:
 ```
 
 A successful SSO login also starts Redmine's sudo mode, so SSO users can open administration
-pages that ask for the password; when the sudo window has expired, signing out and in again
-through SSO restarts it.
+pages that ask for the password. When the sudo window has expired, they can confirm at the
+provider, see below.
+
+## Confirming at the provider (sudo mode)
+
+Redmine asks for the password again before sensitive actions (`sudo_mode` in
+`config/configuration.yml`, on by default). A user whose account is linked to an identity at the
+provider also gets the button **Confirm with** (name of the provider) there: it asks the provider for a new
+sign-in, and when that is done the action continues, as after the right password. The password
+stays an option for who has one.
+
+The confirmation counts only when the `id_token` passes the checks above, is about the identity
+that is linked to the signed-in user, and has an `auth_time` of at most **Maximum age of a
+confirmation** minutes ago (1 to 60, default 5). Nothing else changes: no login, no link, no
+profile update.
+
+- The provider has to send `auth_time`. For Microsoft, add it in the app registration under
+  Token configuration > Add optional claim > ID > `auth_time`. Without it the confirmation is
+  refused, with a message that says so.
+- The redirect URI is the one of the login, so nothing has to be registered.
+- The action waits encrypted in the session while the user is at the provider, for 15 minutes at
+  most. A very large form does not fit, mostly where sessions are kept in a cookie; signing out
+  and in again through SSO then starts sudo mode.
 
 ## Two-Factor Authentication
 

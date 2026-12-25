@@ -12,6 +12,7 @@ class OauthController < ApplicationController
   # Allow OAuth endpoints to be accessed without prior Redmine login
   skip_before_action :check_if_login_required, only: %i[authorize callback], raise: false
   before_action :require_admin, only: :discover if respond_to?(:before_action)
+  before_action :require_login, only: :sudo
   after_action :flag_refused_login, only: [:authorize, :callback]
   
   def authorize
@@ -31,41 +32,32 @@ class OauthController < ApplicationController
       return
     end
     
-    client_id = settings['oauth_client_id']
-    redirect_uri = settings['oauth_redirect_uri'].presence || "#{request.base_url}/oauth/callback"
-    scope = settings['oauth_scope']
-    authorize_url = settings['oauth_authorize_url']
-    
     # Generate state parameter for security
     state = SecureRandom.hex(16)
     session[:oauth_state] = state
     nonce = SecureRandom.hex(16)
     session[:oauth_nonce] = nonce
 
-    pkce_enabled = %w[1 true].include?(settings['oauth_pkce'].to_s.downcase)
-    if pkce_enabled
-      code_verifier = SecureRandom.urlsafe_base64(32)
-      session[:oauth_code_verifier] = code_verifier
-      code_challenge = Base64.urlsafe_encode64(Digest::SHA256.digest(code_verifier)).delete('=')
-    end
+    code_verifier = new_code_verifier(settings)
+    session[:oauth_code_verifier] = code_verifier if code_verifier
 
-    params = {
-      client_id: client_id,
-      redirect_uri: redirect_uri,
-      scope: scope,
-      response_type: 'code',
-      state: state,
-      nonce: nonce
-    }
+    redirect_to provider_url(settings, state: state, nonce: nonce, code_verifier: code_verifier)
+  end
 
-    if pkce_enabled
-      params[:code_challenge] = code_challenge
-      params[:code_challenge_method] = 'S256'
-    end
+  # From the sudo form: sends the user to the provider to sign in again.
+  def sudo
+    settings = Setting.plugin_bless_this_redmine_sso
+    return render_403 unless BlessThisRedmineSso::SudoConfirmation.offered_to?(User.current)
 
-    auth_url = "#{authorize_url}?#{URI.encode_www_form(params)}"
-
-    redirect_to auth_url
+    # Nothing reads the last id_token, and it can fill half a cookie.
+    session.delete(:oauth_id_token)
+    cookie = Rails.application.config.session_store == ActionDispatch::Session::CookieStore
+    action = BlessThisRedmineSso::SudoConfirmation.for_session(params[:sudo_action], User.current, cookie: cookie)
+    check = { state: SecureRandom.hex(16), nonce: SecureRandom.hex(16), code_verifier: new_code_verifier(settings) }
+    session[:oauth_sudo] = check.merge(action: action).stringify_keys
+    redirect_to provider_url(settings, **check, prompt: 'login', max_age: 0)
+  rescue BlessThisRedmineSso::SudoConfirmation::Refused => e
+    render_error message: e.message, status: 422
   end
 
   def discover
@@ -92,7 +84,9 @@ class OauthController < ApplicationController
     settings = Setting.plugin_bless_this_redmine_sso
     code = params[:code]
     state = params[:state]
-    
+
+    return confirm_sudo(settings) if state.present? && state == session[:oauth_sudo]&.dig('state')
+
     # Verify state parameter
     unless state.present? && state == session[:oauth_state]
       flash[:error] = l(:flash_invalid_state, scope: :bless_this_redmine_sso)
@@ -191,6 +185,68 @@ class OauthController < ApplicationController
   end
 
   private
+
+  # nil when PKCE is off.
+  def new_code_verifier(settings)
+    SecureRandom.urlsafe_base64(32) if %w[1 true].include?(settings['oauth_pkce'].to_s.downcase)
+  end
+
+  def provider_url(settings, state:, nonce:, code_verifier:, **extra)
+    params = {
+      client_id: settings['oauth_client_id'],
+      redirect_uri: settings['oauth_redirect_uri'].presence || "#{request.base_url}/oauth/callback",
+      scope: settings['oauth_scope'],
+      response_type: 'code',
+      state: state,
+      nonce: nonce
+    }.merge(extra)
+
+    if code_verifier
+      params[:code_challenge] = Base64.urlsafe_encode64(Digest::SHA256.digest(code_verifier)).delete('=')
+      params[:code_challenge_method] = 'S256'
+    end
+
+    "#{settings['oauth_authorize_url']}?#{URI.encode_www_form(params)}"
+  end
+
+  # Back from the provider for the sudo form. Starts sudo mode, as core does
+  # after the right password, and changes nothing else.
+  def confirm_sudo(settings)
+    pending = session.delete(:oauth_sudo)
+    return render_403 unless BlessThisRedmineSso::SudoConfirmation.offered_to?(User.current)
+
+    action = BlessThisRedmineSso::SudoConfirmation.from_session(pending['action'], User.current)
+    no_store
+    begin
+      check_sudo_sign_in(settings, pending)
+      update_sudo_timestamp!
+      Rails.logger.info "Sudo mode confirmed at the provider by '#{User.current.login}' from #{request.remote_ip}"
+      render 'oauth/sudo_continue', locals: { sudo_action: action, confirmed: true }
+    rescue IdTokenValidationError, BlessThisRedmineSso::SudoConfirmation::Refused => e
+      Rails.logger.warn "Sudo mode not confirmed at the provider by '#{User.current.login}': #{e.message.inspect}"
+      flash.now[:error] = ERB::Util.h(e.message)
+      render 'oauth/sudo_continue', locals: { sudo_action: action, confirmed: false }
+    end
+  rescue BlessThisRedmineSso::SudoConfirmation::Refused => e
+    render_error message: e.message, status: 422
+  end
+
+  def check_sudo_sign_in(settings, pending)
+    if params[:code].blank?
+      error = params[:error].presence || l(:flash_unknown_error, scope: :bless_this_redmine_sso)
+      raise BlessThisRedmineSso::SudoConfirmation::Refused, l(:flash_oauth_failed, scope: :bless_this_redmine_sso, error: error)
+    end
+
+    session[:oauth_nonce] = pending['nonce']
+    session[:oauth_code_verifier] = pending['code_verifier']
+    tokens = exchange_code_for_token(params[:code])
+    raise BlessThisRedmineSso::SudoConfirmation::Refused, l(:flash_exchange_code_failed, scope: :bless_this_redmine_sso) unless tokens
+
+    BlessThisRedmineSso::SudoConfirmation.check!(verify_id_token(tokens['id_token']), User.current, settings)
+  ensure
+    session.delete(:oauth_nonce)
+    session.delete(:oauth_id_token)
+  end
 
   # In SSO-only mode the login page sends the browser straight back to the
   # provider; this makes it stop there and show why the login was refused.

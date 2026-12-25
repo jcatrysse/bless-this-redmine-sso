@@ -1,0 +1,6 @@
+<% provider = Setting.plugin_bless_this_redmine_sso['oauth_provider_name'] %>
+<%= form_tag({ controller: 'oauth', action: 'sudo' }, id: 'sso-sudo-form') do %>
+  <%= hidden_field_tag 'sudo_action', BlessThisRedmineSso::SudoConfirmation.for_form(request, @sudo_form.original_fields.to_unsafe_h, User.current), id: nil %>
+  <p><%= l(:text_sudo_provider, scope: :bless_this_redmine_sso, provider: provider) %></p>
+  <p><%= submit_tag l(:label_sudo_provider, scope: :bless_this_redmine_sso, provider: provider), name: nil, id: 'sso-sudo-submit' %></p>
+<% end %>

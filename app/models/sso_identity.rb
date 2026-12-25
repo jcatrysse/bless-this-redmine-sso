@@ -12,10 +12,16 @@ class SsoIdentity < ApplicationRecord
     # Entra ID `sub` differs per app registration; the tenant and `oid` (the id
     # of the user in Microsoft Graph) are the same for every application.
     def key_for(claims)
-      tenant = BlessThisRedmineSso::Connection.entra_tenant(claims['iss'])
-      return { issuer: claims['iss'].to_s, subject: claims['sub'].to_s } unless tenant
+      issuer = issuer_for(claims['iss'])
+      return { issuer: issuer, subject: claims['sub'].to_s } unless BlessThisRedmineSso::Connection.entra_tenant(claims['iss'])
 
-      { issuer: "https://login.microsoftonline.com/#{tenant.downcase}/v2.0", subject: claims['oid'].to_s.downcase }
+      { issuer: issuer, subject: claims['oid'].to_s.downcase }
+    end
+
+    # One spelling for all the issuers of a tenant in Entra ID.
+    def issuer_for(issuer)
+      tenant = BlessThisRedmineSso::Connection.entra_tenant(issuer)
+      tenant ? "https://login.microsoftonline.com/#{tenant.downcase}/v2.0" : issuer.to_s
     end
 
     def user_for(key)

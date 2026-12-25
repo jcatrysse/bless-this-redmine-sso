@@ -1,0 +1,2 @@
+<%= render template: 'sudo_mode/new' %>
+$('#sudo-modal').append('<%= escape_javascript render(partial: 'oauth/sudo_button', formats: [:html]) %>');

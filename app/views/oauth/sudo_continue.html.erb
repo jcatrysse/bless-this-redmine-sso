@@ -1,0 +1,13 @@
+<% html_title l(:label_password_required) %>
+<h2><%= l(:label_password_required) %></h2>
+<% if confirmed %>
+  <p><%= l(:text_sudo_confirmed, scope: :bless_this_redmine_sso) %></p>
+<% end %>
+<%= form_tag(sudo_action['path'], method: :post, id: 'sso-sudo-continue') do %>
+  <%= hidden_field_tag '_method', sudo_action['method'], id: nil %>
+  <%= hash_to_hidden_fields ActionController::Parameters.new(sudo_action['fields']) %>
+  <%= submit_tag l(confirmed ? :button_sudo_continue : :button_sudo_retry, scope: :bless_this_redmine_sso), name: nil, id: 'sso-sudo-continue-submit' %>
+<% end %>
+<% if confirmed %>
+  <%= javascript_tag "HTMLFormElement.prototype.submit.call(document.getElementById('sso-sudo-continue'));" %>
+<% end %>

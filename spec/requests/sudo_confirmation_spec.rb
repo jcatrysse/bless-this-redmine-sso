@@ -68,8 +68,8 @@ RSpec.describe 'Confirming sudo mode at the provider', type: :request do
   end
 
   def press_button(sudo_action = nil)
-    sudo_action ||= fields_of(page.at_css('#sso-sudo-form'))['sudo_action']
-    post '/oauth/sudo', params: { sudo_action: sudo_action }
+    fields = sudo_action ? { sudo_action: sudo_action } : fields_of(page.at_css('#sso-sudo-form'))
+    post '/oauth/sudo', params: fields
     @request_to_provider = Rack::Utils.parse_nested_query(URI.parse(response.location).query) if response.redirect?
   end
 
@@ -85,7 +85,8 @@ RSpec.describe 'Confirming sudo mode at the provider', type: :request do
   def submit_action
     form = page.at_css('#sso-sudo-continue')
     fields = fields_of(form)
-    process(fields.delete('_method').downcase.to_sym, form['action'], params: Rack::Utils.parse_nested_query(fields.to_query))
+    method = fields.delete('_method') || form['method']
+    process(method.downcase.to_sym, form['action'], params: Rack::Utils.parse_nested_query(fields.to_query))
   end
 
   def sudo_form?
@@ -196,11 +197,39 @@ RSpec.describe 'Confirming sudo mode at the provider', type: :request do
     expect(user.reload.attributes).to eq(before)
     expect(session[:sudo_timestamp]).to be > @sudo_before
     expect(page.at_css('#sso-sudo-continue')['action']).to eq('/my/account')
-    expect(fields_of(page.at_css('#sso-sudo-continue'))).to include('_method' => 'PUT', 'user[mail]' => new_mail)
+    expect(fields_of(page.at_css('#sso-sudo-continue'))).to include('_method' => 'put', 'user[mail]' => new_mail)
 
     submit_action
     expect(response).to redirect_to('/my/account')
     expect(user.reload).to have_attributes(mail: new_mail, firstname: 'Changed')
+  end
+
+  it 'sends the authenticity token along, also when each form has its own' do
+    allow_any_instance_of(ApplicationController).to receive(:protect_against_forgery?).and_return(true)
+    allow_any_instance_of(ApplicationController).to receive(:per_form_csrf_tokens).and_return(true)
+    get '/my/account'
+    change_mail(authenticity_token: fields_of(page.at_css('#my_account_form'))['authenticity_token'])
+    press_button
+    come_back
+    submit_action
+    expect(response).to redirect_to('/my/account')
+    expect(user.reload.mail).to eq(new_mail)
+
+    change_mail
+    expect(response).to have_http_status(422)
+  end
+
+  it 'opens a page that was asked for again, at its own address' do
+    user.update_columns(admin: true)
+    get '/settings', params: { tab: 'users' }
+    press_button
+    come_back
+    form = page.at_css('#sso-sudo-continue')
+    expect([form['method'], form['action'], fields_of(form)]).to eq(['get', '/settings', { 'tab' => 'users' }])
+    submit_action
+    expect(response).to have_http_status(:ok)
+    expect(page.at_css('#tab-content-users')).to be_present
+    user.update_columns(admin: false)
   end
 
   it 'gives the answer as a page when the action came from a dialog' do

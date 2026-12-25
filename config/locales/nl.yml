@@ -76,7 +76,7 @@ nl:
     label_bypass_twofa: "Redmine-MFA overslaan"
     hint_bypass_twofa: "Sla Redmine's tweefactorauthenticatie over bij SSO-inloggen; indien uit vraagt Redmine na de SSO-login de code, of de activatie waar die verplicht is"
     label_sudo_max_age: "Maximale leeftijd van een bevestiging (minuten)"
-    hint_sudo_max_age: "Waar Redmine opnieuw het wachtwoord vraagt, kan een gekoppelde gebruiker in de plaats bij de provider inloggen; die login mag hoogstens zo oud zijn (1 tot 60). De provider moet auth_time in het ID-token meesturen: voeg die bij Microsoft als optionele claim toe in de app-registratie"
+    hint_sudo_max_age: "Waar Redmine opnieuw het wachtwoord vraagt, kan een gekoppelde gebruiker in plaats daarvan bij de provider inloggen; die login mag hoogstens zo oud zijn (1 tot 60). De provider moet auth_time in het ID-token meesturen: voeg die bij Microsoft als optionele claim toe in de app-registratie"
     label_user_mapping: "Gebruikerskoppeling"
     label_mapping_preset: "Koppelingsvoorinstelling"
     label_generic_openid: "Generieke OpenID"

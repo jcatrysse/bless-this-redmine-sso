@@ -285,7 +285,8 @@ profile update.
 
 - The provider has to send `auth_time`. For Microsoft, add it in the app registration under
   Token configuration > Add optional claim > ID > `auth_time`. Without it the confirmation is
-  refused, with a message that says so.
+  refused, with a message that says so. The same goes for other providers; they also have to
+  accept `prompt=login`.
 - The redirect URI is the one of the login, so nothing has to be registered.
 - The action waits encrypted in the session while the user is at the provider, for 15 minutes at
   most. A very large form does not fit, mostly where sessions are kept in a cookie; signing out

@@ -49,10 +49,10 @@ class OauthController < ApplicationController
     settings = Setting.plugin_bless_this_redmine_sso
     return render_403 unless BlessThisRedmineSso::SudoConfirmation.offered_to?(User.current)
 
+    session.delete(:oauth_sudo)
     # Nothing reads the last id_token, and it can fill half a cookie.
     session.delete(:oauth_id_token)
-    cookie = Rails.application.config.session_store == ActionDispatch::Session::CookieStore
-    action = BlessThisRedmineSso::SudoConfirmation.for_session(params[:sudo_action], User.current, cookie: cookie)
+    action = BlessThisRedmineSso::SudoConfirmation.for_session(params[:sudo_action], User.current, session)
     check = { state: SecureRandom.hex(16), nonce: SecureRandom.hex(16), code_verifier: new_code_verifier(settings) }
     session[:oauth_sudo] = check.merge(action: action).stringify_keys
     redirect_to provider_url(settings, **check, prompt: 'login', max_age: 0)

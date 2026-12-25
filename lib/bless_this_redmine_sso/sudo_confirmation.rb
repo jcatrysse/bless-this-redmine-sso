@@ -15,8 +15,9 @@ module BlessThisRedmineSso
     # Seconds that the clock of the provider may be ahead.
     CLOCK_SKEW = 60
 
-    # What fits in the session: a cookie holds 4 KB, a row in the database 64 KB.
-    COOKIE_LIMIT = 2_000
+    # What fits in the session: a cookie holds 4 KB, which leaves this for the
+    # whole session; a row in the database holds 64 KB.
+    COOKIE_LIMIT = 2_600
     LIMIT = 40_000
 
     module CompressedJson
@@ -64,9 +65,11 @@ module BlessThisRedmineSso
       end
 
       # The same action for the session, once the button is used.
-      def for_session(sealed, user, cookie:)
+      def for_session(sealed, user, session)
         packed = seal(open_sealed(sealed, :form, user), :session, PROVIDER_WAIT)
-        refuse(:error_sudo_too_large) if packed.bytesize > (cookie ? COOKIE_LIMIT : LIMIT)
+        cookie = Rails.application.config.session_store == ActionDispatch::Session::CookieStore
+        room = cookie ? COOKIE_LIMIT - session.to_hash.to_json.bytesize : LIMIT
+        refuse(:error_sudo_too_large) if packed.bytesize > room
         packed
       end
 
@@ -87,8 +90,8 @@ module BlessThisRedmineSso
         refuse(:error_sudo_expired)
       end
 
-      def refuse(message, **options)
-        raise Refused, I18n.t(message, scope: :bless_this_redmine_sso, **options)
+      def refuse(message, **)
+        raise Refused, I18n.t(message, scope: :bless_this_redmine_sso, **)
       end
 
       def encryptor

@@ -349,6 +349,18 @@ RSpec.describe 'Confirming sudo mode at the provider', type: :request do
     expect(response.body).to include('too large to confirm')
   end
 
+  it 'leaves room for the rest of the session in a cookie' do
+    allow(Rails.application.config).to receive(:session_store).and_return(ActionDispatch::Session::CookieStore)
+    change_mail
+    press_button
+    expect(response.location).to start_with('https://id.example.com/authorize?')
+
+    change_mail(big: SecureRandom.hex(1_500))
+    press_button
+    expect(response).to have_http_status(422)
+    expect(session[:oauth_sudo]).to be_nil
+  end
+
   it 'asks to sign in first' do
     post '/logout'
     post '/oauth/sudo', params: { sudo_action: 'x' }

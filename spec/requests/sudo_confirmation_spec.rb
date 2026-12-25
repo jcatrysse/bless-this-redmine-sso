@@ -24,6 +24,7 @@ RSpec.describe 'Confirming sudo mode at the provider', type: :request do
   let(:password) { 'Passw0rd!Passw0rd' }
   let(:user) { create_user }
   let(:new_mail) { "new.#{user.login}@example.net" }
+  let(:new_time_zone) { 'Brussels' }
   let(:sudo_mode) { true }
 
   before do
@@ -55,8 +56,14 @@ RSpec.describe 'Confirming sudo mode at the provider', type: :request do
     user
   end
 
-  def change_mail(params = {})
-    put '/my/account', params: { user: { mail: new_mail, firstname: 'Changed' } }.merge(params)
+  # Preferences, because other plugins can keep users from changing their own
+  # name and address.
+  def change_account(params = {})
+    put '/my/account', params: { pref: { time_zone: new_time_zone, comments_sorting: 'desc' } }.merge(params)
+  end
+
+  def time_zone
+    User.find(user.id).pref.time_zone
   end
 
   def page
@@ -99,16 +106,16 @@ RSpec.describe 'Confirming sudo mode at the provider', type: :request do
     expect(session[:sudo_timestamp]).to eq(@sudo_before)
     submit_action
     expect(sudo_form?).to be(true)
-    expect(user.reload.mail).not_to eq(new_mail)
+    expect(time_zone).not_to eq(new_time_zone)
   end
 
   describe 'the button' do
     it 'is on the sudo form next to the password' do
-      change_mail
+      change_account
       expect(sudo_form?).to be(true)
-      expect(page.at_css('#sudo-form input[name="user[mail]"]')['value']).to eq(new_mail)
+      expect(page.at_css('#sudo-form input[name="pref[time_zone]"]')['value']).to eq(new_time_zone)
       expect(page.at_css('#sso-sudo-submit')['value']).to eq('Confirm with Example ID')
-      expect(user.reload.mail).not_to eq(new_mail)
+      expect(time_zone).not_to eq(new_time_zone)
     end
 
     it 'is in the dialog too' do
@@ -118,13 +125,13 @@ RSpec.describe 'Confirming sudo mode at the provider', type: :request do
     end
 
     it 'sends what was filled in unreadable, because requests are logged' do
-      change_mail
-      expect(page.at_css('#sso-sudo-form').to_html).not_to include(new_mail)
+      change_account
+      expect(page.at_css('#sso-sudo-form').to_html).not_to include(new_time_zone)
     end
 
     it 'is not there for a user without a linked identity' do
       SsoIdentity.unlink(user.login)
-      change_mail
+      change_account
       expect(sudo_form?).to be(true)
       expect(response.body).not_to include('sso-sudo')
       post '/oauth/sudo', params: { sudo_action: 'x' }
@@ -133,14 +140,14 @@ RSpec.describe 'Confirming sudo mode at the provider', type: :request do
 
     it 'is not there for an identity of another issuer' do
       Setting.plugin_bless_this_redmine_sso = settings.merge('oauth_expected_issuer' => 'https://other.example.com')
-      change_mail
+      change_account
       expect(response.body).not_to include('sso-sudo')
     end
 
     it 'is not there when the plugin is off or not configured' do
       [{ 'oauth_enabled' => '0' }, { 'oauth_token_url' => '' }].each do |change|
         Setting.plugin_bless_this_redmine_sso = settings.merge(change)
-        change_mail
+        change_account
         expect(sudo_form?).to be(true)
         expect(response.body).not_to include('sso-sudo')
       end
@@ -150,9 +157,9 @@ RSpec.describe 'Confirming sudo mode at the provider', type: :request do
       let(:sudo_mode) { false }
 
       it 'is not there, nor is the form' do
-        change_mail
+        change_account
         expect(response).to redirect_to('/my/account')
-        expect(user.reload.mail).to eq(new_mail)
+        expect(time_zone).to eq(new_time_zone)
         post '/oauth/sudo', params: { sudo_action: 'x' }
         expect(response).to have_http_status(:forbidden)
       end
@@ -160,28 +167,28 @@ RSpec.describe 'Confirming sudo mode at the provider', type: :request do
   end
 
   it 'leaves the confirmation with the password as it is' do
-    change_mail(sudo_password: 'wrong')
+    change_account(sudo_password: 'wrong')
     expect(sudo_form?).to be(true)
     expect(page.at_css('#sso-sudo-submit')).to be_present
-    change_mail(sudo_password: password)
-    expect(user.reload.mail).to eq(new_mail)
+    change_account(sudo_password: password)
+    expect(time_zone).to eq(new_time_zone)
   end
 
   it 'asks the provider for a new sign-in, with nothing about the action in the address' do
-    change_mail
+    change_account
     press_button
     expect(response.location).to start_with('https://id.example.com/authorize?')
     expect(@request_to_provider).to include('prompt' => 'login', 'max_age' => '0', 'code_challenge_method' => 'S256')
     expect(@request_to_provider.keys).to match_array(
       %w[client_id redirect_uri scope response_type state nonce prompt max_age code_challenge code_challenge_method]
     )
-    expect(CGI.unescape(response.location)).not_to include(new_mail)
-    expect(session[:oauth_sudo].to_json).not_to include(new_mail)
+    expect(CGI.unescape(response.location)).not_to include(new_time_zone)
+    expect(session[:oauth_sudo].to_json).not_to include(new_time_zone)
   end
 
   it 'works without PKCE' do
     Setting.plugin_bless_this_redmine_sso = settings.merge('oauth_pkce' => '0')
-    change_mail
+    change_account
     press_button
     expect(@request_to_provider.keys.grep(/code_challenge/)).to be_empty
     come_back
@@ -189,33 +196,34 @@ RSpec.describe 'Confirming sudo mode at the provider', type: :request do
   end
 
   it 'starts sudo mode after the sign-in and submits the action again' do
-    change_mail
+    change_account
     press_button
     before = user.reload.attributes
     come_back
     expect(response).to have_http_status(:ok)
     expect(user.reload.attributes).to eq(before)
+    expect(time_zone).not_to eq(new_time_zone)
     expect(session[:sudo_timestamp]).to be > @sudo_before
     expect(page.at_css('#sso-sudo-continue')['action']).to eq('/my/account')
-    expect(fields_of(page.at_css('#sso-sudo-continue'))).to include('_method' => 'put', 'user[mail]' => new_mail)
+    expect(fields_of(page.at_css('#sso-sudo-continue'))).to include('_method' => 'put', 'pref[time_zone]' => new_time_zone)
 
     submit_action
     expect(response).to redirect_to('/my/account')
-    expect(user.reload).to have_attributes(mail: new_mail, firstname: 'Changed')
+    expect(User.find(user.id).pref).to have_attributes(time_zone: new_time_zone, comments_sorting: 'desc')
   end
 
   it 'sends the authenticity token along, also when each form has its own' do
     allow_any_instance_of(ApplicationController).to receive(:protect_against_forgery?).and_return(true)
     allow_any_instance_of(ApplicationController).to receive(:per_form_csrf_tokens).and_return(true)
     get '/my/account'
-    change_mail(authenticity_token: fields_of(page.at_css('#my_account_form'))['authenticity_token'])
+    change_account(authenticity_token: fields_of(page.at_css('#my_account_form'))['authenticity_token'])
     press_button
     come_back
     submit_action
     expect(response).to redirect_to('/my/account')
-    expect(user.reload.mail).to eq(new_mail)
+    expect(time_zone).to eq(new_time_zone)
 
-    change_mail
+    change_account
     expect(response).to have_http_status(422)
   end
 
@@ -244,7 +252,7 @@ RSpec.describe 'Confirming sudo mode at the provider', type: :request do
 
   describe 'a refused sign-in' do
     before do
-      change_mail
+      change_account
       press_button
     end
 
@@ -314,7 +322,7 @@ RSpec.describe 'Confirming sudo mode at the provider', type: :request do
 
   it 'takes the tolerance from the settings' do
     Setting.plugin_bless_this_redmine_sso = settings.merge('oauth_sudo_max_age' => '10')
-    change_mail
+    change_account
     press_button
     come_back(claims: { 'auth_time' => Time.now.to_i - 590 })
     expect(session[:sudo_timestamp]).to be > @sudo_before
@@ -327,7 +335,7 @@ RSpec.describe 'Confirming sudo mode at the provider', type: :request do
   end
 
   it 'counts once' do
-    change_mail
+    change_account
     press_button
     come_back
     confirmed = session[:sudo_timestamp]
@@ -338,7 +346,7 @@ RSpec.describe 'Confirming sudo mode at the provider', type: :request do
   end
 
   it 'is not taken for a login' do
-    change_mail
+    change_account
     press_button
     post '/logout'
     come_back
@@ -347,7 +355,7 @@ RSpec.describe 'Confirming sudo mode at the provider', type: :request do
   end
 
   it 'only takes an action that this user was asked to confirm' do
-    change_mail
+    change_account
     sudo_action = fields_of(page.at_css('#sso-sudo-form'))['sudo_action']
     other = create_user
     SsoIdentity.link(other, issuer: issuer, subject: 'sub-2')
@@ -361,7 +369,7 @@ RSpec.describe 'Confirming sudo mode at the provider', type: :request do
   end
 
   it 'refuses an action that has waited too long' do
-    change_mail
+    change_account
     press_button
     travel 16.minutes
     come_back
@@ -370,7 +378,7 @@ RSpec.describe 'Confirming sudo mode at the provider', type: :request do
   end
 
   it 'says so when the action does not fit in the session' do
-    change_mail(big: SecureRandom.hex(40_000))
+    change_account(big: SecureRandom.hex(40_000))
     press_button
     expect(response).to have_http_status(422)
     expect(response.body).to include('too large to confirm')
@@ -380,11 +388,11 @@ RSpec.describe 'Confirming sudo mode at the provider', type: :request do
   it 'counts what is in the session already' do
     big = { 'filters' => 'x' * 25_000 }
     allow_any_instance_of(OauthController).to receive(:require_login) { |controller| controller.session[:issue_query] = big }
-    change_mail(big: SecureRandom.hex(12_000))
+    change_account(big: SecureRandom.hex(12_000))
     press_button
     expect(response).to have_http_status(422)
 
-    change_mail(big: SecureRandom.hex(5_000))
+    change_account(big: SecureRandom.hex(5_000))
     press_button
     expect(response.location).to start_with('https://id.example.com/authorize?')
   end
@@ -398,11 +406,11 @@ RSpec.describe 'Confirming sudo mode at the provider', type: :request do
 
   it 'leaves room for the rest of the session in a cookie' do
     allow(Rails.application.config).to receive(:session_store).and_return(ActionDispatch::Session::CookieStore)
-    change_mail
+    change_account
     press_button
     expect(response.location).to start_with('https://id.example.com/authorize?')
 
-    change_mail(big: SecureRandom.hex(1_000))
+    change_account(big: SecureRandom.hex(1_000))
     press_button
     expect(response).to have_http_status(422)
     expect(session[:oauth_sudo]).to be_nil

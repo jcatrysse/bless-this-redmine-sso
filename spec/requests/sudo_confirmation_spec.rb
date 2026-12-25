@@ -341,12 +341,30 @@ RSpec.describe 'Confirming sudo mode at the provider', type: :request do
   end
 
   it 'says so when the action does not fit in the session' do
-    big = SecureRandom.hex(40_000)
-    change_mail(big: big)
-    sudo_action = fields_of(page.at_css('#sso-sudo-form'))['sudo_action']
-    post '/oauth/sudo', params: { sudo_action: sudo_action }
+    change_mail(big: SecureRandom.hex(40_000))
+    press_button
     expect(response).to have_http_status(422)
     expect(response.body).to include('too large to confirm')
+    expect(session[:oauth_sudo]).to be_nil
+  end
+
+  it 'counts what is in the session already' do
+    big = { 'filters' => 'x' * 25_000 }
+    allow_any_instance_of(OauthController).to receive(:require_login) { |controller| controller.session[:issue_query] = big }
+    change_mail(big: SecureRandom.hex(12_000))
+    press_button
+    expect(response).to have_http_status(422)
+
+    change_mail(big: SecureRandom.hex(5_000))
+    press_button
+    expect(response.location).to start_with('https://id.example.com/authorize?')
+  end
+
+  it 'does not overflow a cookie' do
+    jar = ActionDispatch::Request.new(Rails.application.env_config.merge(Rack::MockRequest.env_for('/'))).cookie_jar
+    largest = { 'x' => 'x' * (BlessThisRedmineSso::SudoConfirmation::COOKIE_LIMIT - 8) }
+    expect { jar.encrypted['_redmine_session'] = { value: largest } }.not_to raise_error
+    expect { jar.encrypted['_redmine_session'] = { value: { 'x' => 'x' * 2_600 } } }.to raise_error(ActionDispatch::Cookies::CookieOverflow)
   end
 
   it 'leaves room for the rest of the session in a cookie' do
@@ -355,7 +373,7 @@ RSpec.describe 'Confirming sudo mode at the provider', type: :request do
     press_button
     expect(response.location).to start_with('https://id.example.com/authorize?')
 
-    change_mail(big: SecureRandom.hex(1_500))
+    change_mail(big: SecureRandom.hex(1_000))
     press_button
     expect(response).to have_http_status(422)
     expect(session[:oauth_sudo]).to be_nil

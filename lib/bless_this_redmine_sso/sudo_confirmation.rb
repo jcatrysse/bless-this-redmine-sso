@@ -15,10 +15,10 @@ module BlessThisRedmineSso
     # Seconds that the clock of the provider may be ahead.
     CLOCK_SKEW = 60
 
-    # What fits in the session: a cookie holds 4 KB, which leaves this for the
-    # whole session; a row in the database holds 64 KB.
-    COOKIE_LIMIT = 2_600
-    LIMIT = 40_000
+    # Bytes that the whole session may take as JSON. A cookie holds 4 KB, and
+    # Rails overflows it from about 2,200 on; a row in the database holds 64 KB.
+    COOKIE_LIMIT = 2_000
+    LIMIT = 50_000
 
     module CompressedJson
       def self.dump(value)
@@ -64,13 +64,15 @@ module BlessThisRedmineSso
                'fields' => fields, 'user_id' => user.id }, :form, FORM_WAIT)
       end
 
-      # The same action for the session, once the button is used.
-      def for_session(sealed, user, session)
-        packed = seal(open_sealed(sealed, :form, user), :session, PROVIDER_WAIT)
+      # Keeps the same action in the session, once the button is used, with
+      # what the answer of the provider is checked against.
+      def start(session, sealed, user, check)
+        session[:oauth_sudo] = check.merge(action: seal(open_sealed(sealed, :form, user), :session, PROVIDER_WAIT)).stringify_keys
         cookie = Rails.application.config.session_store == ActionDispatch::Session::CookieStore
-        room = cookie ? COOKIE_LIMIT - session.to_hash.to_json.bytesize : LIMIT
-        refuse(:error_sudo_too_large) if packed.bytesize > room
-        packed
+        return if session.to_hash.to_json.bytesize <= (cookie ? COOKIE_LIMIT : LIMIT)
+
+        session.delete(:oauth_sudo)
+        refuse(:error_sudo_too_large)
       end
 
       def from_session(sealed, user)

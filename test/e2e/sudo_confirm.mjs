@@ -5,7 +5,7 @@
 // password stays an option; without a linked identity there is no button.
 import { e2e } from '../../.codex/e2e/lib.mjs';
 import { startIdp, IDP } from './_fake_idp.mjs';
-import { configure, rails, ssoLogin, loggedInAs, check } from './_sso.mjs';
+import { configure, rails, ssoLogin, loggedInAs, check, showAccount } from './_sso.mjs';
 
 const idp = await startIdp();
 const t = await e2e('sudo_confirm');
@@ -17,8 +17,18 @@ const asked = async () => (await t.page.locator('#sudo_password').count()) === 1
 function endSudoMode() {
   rails(`ActiveRecord::SessionStore::Session.find_each { |s| s.data['sudo_timestamp'] &&= 1; s.save! }`);
 }
+async function openMyAccount() {
+  await showAccount(t.page);
+  await t.page.click('#account a.my-account');
+  await t.page.waitForSelector('#my_account_form');
+}
+async function openSettings() {
+  await t.page.click('#top-menu a.administration');
+  await t.page.click('#admin-menu a.settings');
+  await t.settle();
+}
 async function changeMail(address) {
-  await t.go('/my/account');
+  await openMyAccount();
   await t.page.fill('#user_mail', address);
   await t.page.click('#my_account_form input[type=submit]');
   await t.settle();
@@ -79,7 +89,7 @@ try {
 
   // --- a dialog: an additional mail address
   endSudoMode();
-  await t.go('/my/account');
+  await openMyAccount();
   await t.page.click('.contextual a[href*="email_addresses"]');
   await t.page.waitForSelector('#email_address_address');
   await t.page.fill('#email_address_address', 'nora.extra@example.net');
@@ -94,15 +104,15 @@ try {
   await t.anonymous();
   await ssoLogin(t, 'admin');
   endSudoMode();
-  await t.go('/settings?tab=display');
+  await openSettings();
   check(t, await asked() && (await t.page.locator('#sso-sudo-submit').count()) === 1, 'admin: password and button');
   await t.sudo('Redmine7Test!');
-  check(t, (await t.page.locator('#tab-content-display').count()) === 1, 'admin: the password still works');
+  check(t, (await t.page.locator('#tab-content-general').count()) === 1, 'admin: the password still works');
   endSudoMode();
-  await t.go('/settings?tab=display');
+  await openSettings();
   await confirmAs('admin');
-  check(t, (await t.page.locator('#tab-content-display').count()) === 1 && !(await asked()), `admin: settings open after the button (at ${t.page.url()})`);
-  await t.shot('admin-settings', 'An administrator opened Administration > Settings > Display and confirmed at the provider: the page that was asked for');
+  check(t, (await t.page.locator('#tab-content-general').count()) === 1 && !(await asked()), `admin: settings open after the button (at ${t.page.url()})`);
+  await t.shot('admin-settings', 'An administrator opened Administration > Settings and confirmed at the provider: the page that was asked for');
 
   // --- nobody else gets the button
   await t.login('reporter');

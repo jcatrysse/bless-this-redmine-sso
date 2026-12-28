@@ -131,6 +131,7 @@ namespace :redmine do
         'oauth_sudo_max_age' => ENV['OAUTH_SUDO_MAX_AGE'] || '5',
         'oauth_pkce' => ENV['OAUTH_PKCE'] || '1',
         'oauth_default_groups' => ENV['OAUTH_DEFAULT_GROUPS'] || '',
+        'oauth_auth_source_id' => ENV['OAUTH_AUTH_SOURCE_ID'] || '',
         'oauth_mapping_preset' => preset,
         'oauth_login_field' => ENV['OAUTH_LOGIN_FIELD'] || preset_map['oauth_login_field'],
         'oauth_email_field' => ENV['OAUTH_EMAIL_FIELD'] || preset_map['oauth_email_field'],
@@ -215,6 +216,7 @@ namespace :redmine do
       puts "  Bypass Redmine MFA: #{setting_enabled?(settings['oauth_bypass_twofa']) ? 'Enabled' : 'Disabled'}"
       puts "  Use PKCE: #{setting_enabled?(settings['oauth_pkce']) ? 'Enabled' : 'Disabled'}"
       puts "  Default Groups: #{settings['oauth_default_groups'].blank? ? 'None' : settings['oauth_default_groups']}"
+      puts "  Only Authentication Mode: #{settings['oauth_auth_source_id'].presence || 'Any'}"
       puts ""
       puts "OAuth SSO is now enabled. Test at: /oauth/sso/authorize"
       puts "To enable SSO-only mode: rake redmine:bless_this_sso:enable_sso_only"
@@ -443,6 +445,7 @@ namespace :redmine do
       puts "Bypass Redmine MFA: #{bypass_twofa ? '✓ Enabled' : '❌ Disabled'}"
       puts "Use PKCE: #{pkce ? '✓ Enabled' : '❌ Disabled'}"
       puts "Default Groups: #{settings['oauth_default_groups'].blank? ? 'None' : settings['oauth_default_groups']}"
+      puts "Only Authentication Mode: #{settings['oauth_auth_source_id'].presence || 'Any'}"
       puts ""
       puts "Configuration:"
       puts "  Provider Name: #{settings['oauth_provider_name']}"
@@ -709,6 +712,7 @@ namespace :redmine do
       puts "  OAUTH_AUTO_CREATE            - Auto-create users (1 or 0, default 0)"
       puts "  OAUTH_UPDATE_EXISTING        - Update existing users (1 or 0)"
       puts "  OAUTH_MATCH_BY_EMAIL         - Match users by verified email when logins differ (1 or 0)"
+      puts "  OAUTH_AUTH_SOURCE_ID         - Only link and create accounts with this authentication mode (ID, default any)"
       puts "  OAUTH_CASE_INSENSITIVE_LOGIN - Ignore login casing when matching users (1 or 0)"
       puts "  OAUTH_BYPASS_TWOFA           - Skip Redmine two-factor authentication (1 or 0)"
       puts "  OAUTH_SUDO_MAX_AGE           - Maximum age in minutes of a sign-in that confirms sudo mode (1 to 60, default 5)"

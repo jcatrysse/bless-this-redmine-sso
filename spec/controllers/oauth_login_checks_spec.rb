@@ -469,6 +469,98 @@ RSpec.describe OauthController, type: :controller do
     end
   end
 
+  describe 'only accounts with one authentication mode' do
+    let(:mode) { AuthSource.create!(name: "Mode #{SecureRandom.hex(4)}") }
+    let(:other_mode) { AuthSource.create!(name: "Mode #{SecureRandom.hex(4)}") }
+    let(:new_login) { "sso_new_#{SecureRandom.hex(4)}" }
+
+    before { settings['oauth_auth_source_id'] = mode.id.to_s }
+
+    after do
+      created_users.each(&:destroy)
+      created_users.clear
+      [mode, other_mode].each(&:destroy)
+    end
+
+    def new_identity(login, **user_info)
+      sso_login({ 'sub' => 's-1', 'preferred_username' => login, 'email' => "#{login}@example.net",
+                  'given_name' => 'New', 'family_name' => 'User' }.merge(user_info.stringify_keys))
+      created_users << User.find_by_login(login) unless created_users.map(&:login).include?(login) || User.find_by_login(login).nil?
+      session[:user_id]
+    end
+
+    it 'is off by default' do
+      expect(Setting.available_settings['plugin_bless_this_redmine_sso']['default']['oauth_auth_source_id']).to eq('')
+      settings['oauth_auth_source_id'] = ''
+      users = [create_user, create_user(auth_source_id: mode.id)]
+      expect(users.map.with_index { |user, i| new_identity(user.login, sub: "s-#{i}") }).to eq(users.map(&:id))
+    end
+
+    it 'links an account with that mode' do
+      user = create_user(auth_source_id: mode.id)
+      expect(new_identity(user.login)).to eq(user.id)
+      expect(user.sso_identities.pluck(:subject)).to eq(['s-1'])
+    end
+
+    it 'does not link another account with the same login' do
+      [create_user, create_user(auth_source_id: other_mode.id)].each do |user|
+        expect { expect(new_identity(user.login)).to be_nil }.not_to(change { User.find(user.id).attributes })
+        expect(user.sso_identities).to be_empty
+        expect(flash[:error]).to eq(message(:flash_authentication_failed))
+      end
+    end
+
+    it 'does not link another account with the same verified address' do
+      settings['oauth_match_by_email'] = '1'
+      user = create_user
+      expect(new_identity(new_login, email: user.mail, email_verified: true)).to be_nil
+      expect(user.sso_identities).to be_empty
+      user.update!(auth_source_id: mode.id)
+      expect(new_identity(new_login, email: user.mail, email_verified: true)).to eq(user.id)
+    end
+
+    it 'does not make a second account next to another one with the same login' do
+      settings['oauth_auto_create'] = '1'
+      user = create_user
+      expect { expect(new_identity(user.login)).to be_nil }.not_to(change(User, :count))
+      expect(user.sso_identities).to be_empty
+      expect(flash[:error]).to eq(message(:flash_authentication_failed))
+    end
+
+    it 'keeps an account working that is linked already' do
+      user = create_user
+      SsoIdentity.link(user, issuer: issuer, subject: 's-1')
+      expect(new_identity(user.login)).to eq(user.id)
+    end
+
+    it 'gives a new account the mode and no password' do
+      settings['oauth_auto_create'] = '1'
+      expect(new_identity(new_login)).to eq(created_users.last.id)
+      expect(created_users.last).to have_attributes(auth_source_id: mode.id, hashed_password: '')
+      expect(created_users.last.change_password_allowed?).to be(false)
+    end
+
+    it 'neither links nor creates when the mode does not exist any more' do
+      settings['oauth_auto_create'] = '1'
+      user = create_user
+      mode.destroy
+      expect { [user.login, new_login].each { |login| expect(new_identity(login)).to be_nil } }.not_to(change(User, :count))
+      expect(user.sso_identities).to be_empty
+    end
+
+    it 'gives the default groups to a new account, not to one that is linked' do
+      group = Group.create!(lastname: "Group #{SecureRandom.hex(4)}")
+      settings.merge!('oauth_auto_create' => '1', 'oauth_default_groups' => group.id.to_s)
+      user = create_user(auth_source_id: mode.id)
+      new_identity(user.login)
+      new_identity(new_login, sub: 's-2')
+      expect(group.reload.users.map(&:login)).to eq([new_login])
+      2.times { |i| new_identity(created_users[i].login, sub: "s-#{i + 1}") }
+      expect(group.reload.users.map(&:login)).to eq([new_login])
+      group.destroy
+    end
+  end
+
   describe 'creating accounts' do
     it 'is off by default' do
       expect(Setting.available_settings['plugin_bless_this_redmine_sso']['default']['oauth_auto_create']).to be(false)

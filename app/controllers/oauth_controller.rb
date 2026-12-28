@@ -564,13 +564,20 @@ class OauthController < ApplicationController
                 user_info['family_name'] || user_info['lastName'] || user_info['last_name'] || ''
 
     user ||= match_user(settings, username, user_info)
-    return user if user && !user.active?
+    return user if user == :user_not_found || (user && !user.active?)
 
     unless user
       auto_create = %w[1 true].include?(settings['oauth_auto_create'].to_s.downcase)
       return :user_not_found unless auto_create
 
+      auth_source_id = settings['oauth_auth_source_id'].presence
+      if auth_source_id && !AuthSource.exists?(id: auth_source_id)
+        Rails.logger.warn "SSO: no account created, authentication mode #{auth_source_id} does not exist"
+        return :user_not_found
+      end
+
       user = User.new(
+        auth_source_id: auth_source_id,
         login: username,
         firstname: first_name,
         lastname: last_name,
@@ -583,13 +590,16 @@ class OauthController < ApplicationController
 
       # Set a random password (user will use OAuth). Prefer Redmine's own
       # generator when available so it respects configured password policies,
-      # otherwise fall back to our local implementation.
-      if user.respond_to?(:random_password)
-        user.random_password
-      else
-        password = generate_random_password
-        user.password = password
-        user.password_confirmation = password
+      # otherwise fall back to our local implementation. An account with an
+      # authentication mode has no password in Redmine.
+      if auth_source_id.nil?
+        if user.respond_to?(:random_password)
+          user.random_password
+        else
+          password = generate_random_password
+          user.password = password
+          user.password_confirmation = password
+        end
       end
 
       user.custom_field_values = resolved_custom_fields if resolved_custom_fields.any?
@@ -638,7 +648,8 @@ class OauthController < ApplicationController
     user
   end
 
-  # The account for an identity that is not linked yet.
+  # The account for an identity that is not linked yet; :user_not_found when
+  # there is one that may not be linked.
   def match_user(settings, username, user_info)
     # Find existing user by login. Optionally allow email-based association
     # when explicitly enabled in settings.
@@ -666,7 +677,11 @@ class OauthController < ApplicationController
       user = match if match && match.mails.any? { |mail| mail.casecmp?(user_info['email']) }
     end
 
-    user
+    auth_source_id = settings['oauth_auth_source_id'].to_s
+    return user if user.nil? || auth_source_id.empty? || user.auth_source_id.to_s == auth_source_id
+
+    Rails.logger.warn "SSO: '#{user.login}' not linked, the account does not have the authentication mode of the settings"
+    :user_not_found
   end
 
   # The user info only counts when it is about the subject of the id_token

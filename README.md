@@ -62,6 +62,7 @@ A comprehensive OAuth/OpenID Connect SSO plugin for Redmine that supports any OA
     - **Update Existing Users**: Synchronize name, email, and mapped custom fields on each OAuth login (enabled by default)
     - **Match Users by Email**: Allow linking to existing accounts when emails match but logins differ (disabled by default). Only the address in the `email` claim counts, and only when the provider sends `email_verified: true`
     - **Case-insensitive Login Matching**: Treat OAuth usernames as matching existing logins even when casing differs (enabled by default; disable to require an exact match)
+    - **Only accounts with authentication mode**: Limit linking and creating to the accounts of one authentication mode (any account by default), see [Accounts of one authentication mode](#accounts-of-one-authentication-mode)
     - **Bypass Redmine MFA**: Skip Redmine's two-factor authentication for SSO logins, see [Two-Factor Authentication](#two-factor-authentication)
     - **Default Group IDs**: Comma-separated list of group IDs added to new users
     - **Logout URL**: Optional provider logout endpoint, offered as an "SSO Logout" link on the login page (signing out of Redmine does not end the provider session)
@@ -133,6 +134,7 @@ All specs live inside the plugin's `spec/` directory and require the Rails test 
 - `OAUTH_SUDO_MAX_AGE` - how many minutes ago the sign-in to confirm sudo mode may be (1 to 60, default 5).
 - `OAUTH_CASE_INSENSITIVE_LOGIN` - set to `1` (default) or `0` to control case-insensitive login matching.
 - `OAUTH_DEFAULT_GROUPS` - comma-separated Redmine group IDs assigned to new users.
+- `OAUTH_AUTH_SOURCE_ID` - only link and create accounts with this authentication mode (its ID, the number in the address of its page; empty for any account).
 - `OAUTH_REDIRECT_URI` - force a specific callback URL (leave blank to auto-generate).
 - `OAUTH_EXPECTED_ISSUER` (required; discovery fills it), `OAUTH_EXPECTED_CLIENT_ID`, `OAUTH_JWKS_URL` - ID token validation.
 - `OAUTH_AUTHORIZE_URL`, `OAUTH_TOKEN_URL`, `OAUTH_USERINFO_URL`, `OAUTH_LOGOUT_URL` - explicit endpoint overrides that replace discovery results.
@@ -283,6 +285,10 @@ that is linked to the signed-in user, and has an `auth_time` of at most **Maximu
 confirmation** minutes ago (1 to 60, default 5). Nothing else changes: no login, no link, no
 profile update.
 
+A user whose authentication mode never accepts a password sees only the button, without the
+password field. When the provider cannot confirm for that user, the page says to sign out and in
+again. A plugin says this about its mode with a method `sso_only?` that returns true.
+
 - The provider has to send `auth_time`. For Microsoft, add it in the app registration under
   Token configuration > Add optional claim > ID > `auth_time`. Without it the confirmation is
   refused, with a message that says so. The same goes for other providers; they also have to
@@ -328,6 +334,31 @@ bundle exec rake redmine:bless_this_sso:unlink LOGIN=jsmith RAILS_ENV=production
 A link belongs to one issuer. After a change of the **Expected issuer** (another provider or
 tenant) every account is linked again at its next login; the old links stay in the table
 `sso_identities` and count again when the old issuer comes back. Deleting a user deletes the links.
+
+## Accounts of one authentication mode
+
+By default a first SSO login can be linked to any account with the same login (or verified email),
+also to an account with a password of its own that was made on purpose. With **Only accounts with
+authentication mode** set:
+
+- only accounts with that mode are linked; another account with the same login is refused, and the
+  Redmine log says why;
+- an account made by **Auto-create Users** gets that mode and no Redmine password, so there is no
+  "Change password" and no lost-password mail for it either;
+- an account that is linked already keeps working, whatever its mode is.
+
+When the mode is deleted, nothing is linked or created until another one is chosen.
+
+### Together with a plugin that creates and updates the users
+
+When another plugin creates the users from the directory, choose its authentication mode here, and:
+
+- turn **Auto-create Users** off, so that only the users of the directory sync get an account;
+- turn **Update Existing Users** off, so that name and email come from one place;
+- give the groups in the other plugin. The **Default Group IDs** are only given to an account that
+  this plugin creates, once, at that moment: never to an account that is linked, and never taken
+  away. Do not list a group here that the other plugin manages, because it takes everyone out who
+  is not a member in the directory.
 
 ## Client secret in configuration.yml
 

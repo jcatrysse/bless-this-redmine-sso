@@ -35,7 +35,8 @@ Redmine::Plugin.register :bless_this_redmine_sso do
     'oauth_update_existing' => true,
     'oauth_match_by_email' => false,
     'oauth_case_insensitive_login' => true,
-    'oauth_default_groups' => ''
+    'oauth_default_groups' => '',
+    'oauth_auth_source_id' => ''
   }, :partial => 'settings/bless_this_redmine_sso_settings'
 
   menu :admin_menu, :bless_this_sso, { :controller => 'settings', :action => 'plugin', :id => "bless_this_redmine_sso" }, :caption => :menu_bless_this_sso, :icon => 'user', :html => {:class => 'icon icon-user'}

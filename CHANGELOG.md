@@ -55,6 +55,8 @@
 - Admin menu icon on Redmine 6+.
 - End-to-end scenarios against a fake OpenID provider (`test/e2e`).
 
+- A setting to link and create only accounts with one authentication mode. New accounts then get that mode and no Redmine password. Any account by default, as before.
+- The sudo form has no password field for users whose authentication mode never accepts a password.
 - A button "Confirm with" (name of the provider) where Redmine asks for the password again (sudo mode), for users with a linked identity: a new sign-in at the provider confirms the action. The provider has to send `auth_time` in the id_token; the setting "Maximum age of a confirmation" says how old it may be (5 minutes by default).
 
 ### Identity checks

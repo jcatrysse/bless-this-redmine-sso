@@ -1,2 +1,10 @@
+<% if password %>
 <%= render template: 'sudo_mode/new' %>
-<%= render partial: 'oauth/sudo_button' %>
+<% else %>
+<h2><%= l(:label_sudo_confirm, scope: :bless_this_redmine_sso) %></h2>
+<% end %>
+<% if button %>
+<%= render partial: 'oauth/sudo_button', locals: { password: password } %>
+<% else %>
+<p class="nodata" id="sso-sudo-sign-in"><%= l(:text_sudo_sign_in_again, scope: :bless_this_redmine_sso) %></p>
+<% end %>

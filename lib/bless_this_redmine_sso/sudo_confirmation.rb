@@ -38,6 +38,13 @@ module BlessThisRedmineSso
           SsoIdentity.where(user_id: user.id).pluck(:issuer).include?(SsoIdentity.issuer_for(settings['oauth_expected_issuer']))
       end
 
+      # Whether the password on core's form can ever be right: an authentication
+      # mode of another plugin can say that its users only sign in through SSO.
+      def password_accepted?(user)
+        source = user.auth_source
+        !(source.respond_to?(:sso_only?) && source.sso_only?)
+      end
+
       # How long ago, in minutes, the sign-in at the provider may be.
       def max_age(settings)
         minutes = settings['oauth_sudo_max_age'].to_i

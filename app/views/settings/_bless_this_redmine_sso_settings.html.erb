@@ -265,6 +265,19 @@
     <em><%= l(:hint_match_by_email, scope: :bless_this_redmine_sso) %></em>
   </p>
 
+  <% auth_source_id = @settings['oauth_auth_source_id'].to_s %>
+  <% auth_sources = AuthSource.order(:name).map { |source| [source.name, source.id.to_s] } %>
+  <% auth_source_missing = auth_source_id.present? && auth_sources.none? { |_name, id| id == auth_source_id } %>
+  <% auth_sources << ["##{auth_source_id}", auth_source_id] if auth_source_missing %>
+  <p>
+    <%= content_tag 'label', l(:label_auth_source, scope: :bless_this_redmine_sso), for: 'settings_oauth_auth_source_id' %>
+    <%= select_tag 'settings[oauth_auth_source_id]', options_for_select([[l(:label_auth_source_any, scope: :bless_this_redmine_sso), '']] + auth_sources, auth_source_id) %>
+    <em><%= l(:hint_auth_source, scope: :bless_this_redmine_sso) %></em>
+  </p>
+  <% if auth_source_missing %>
+    <%= content_tag 'div', l(:warning_auth_source_missing, scope: :bless_this_redmine_sso), id: 'oauth_auth_source_warning', class: 'flash warning' %>
+  <% end %>
+
   <p>
     <%= content_tag 'label', l(:label_default_groups, scope: :bless_this_redmine_sso) + ':' %>
     <%= text_field_tag 'settings[oauth_default_groups]', @settings['oauth_default_groups'], placeholder: l(:placeholder_default_groups, scope: :bless_this_redmine_sso), size: 70 %>

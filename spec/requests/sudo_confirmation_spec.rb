@@ -166,6 +166,75 @@ RSpec.describe 'Confirming sudo mode at the provider', type: :request do
     end
   end
 
+  describe 'a user whose authentication mode has no password' do
+    let(:mode) { AuthSourceWithoutPassword.create!(name: "Mode #{SecureRandom.hex(4)}") }
+
+    before do
+      stub_const('AuthSourceWithoutPassword', Class.new(AuthSource) { def sso_only? = true })
+      user.update_columns(auth_source_id: mode.id, hashed_password: '')
+    end
+
+    after do
+      created_users.each(&:destroy)
+      created_users.clear
+      mode.destroy
+    end
+
+    it 'gets the button and no password field' do
+      change_account
+      expect(response).to have_http_status(:ok)
+      expect(page.at_css('h2').text).to eq('Confirm to continue')
+      expect(sudo_form?).to be(false)
+      expect(page.at_css('#sso-sudo-submit')).to be_present
+      expect(page.at_css('#sso-sudo-sign-in')).to be_nil
+      expect(time_zone).not_to eq(new_time_zone)
+    end
+
+    it 'gets no password field in the dialog either' do
+      post "/users/#{user.id}/email_addresses", params: { email_address: { address: new_mail } }, xhr: true
+      expect(response.body).to include(".dialog('option', 'title', 'Confirm to continue').children('form, .nodata').remove();")
+        .and include('sso-sudo-submit').and include('Sign in at Example ID again to confirm.')
+    end
+
+    it 'confirms at the provider' do
+      change_account
+      press_button
+      come_back
+      expect(session[:sudo_timestamp]).to be > @sudo_before
+      submit_action
+      expect(response).to redirect_to('/my/account')
+      expect(time_zone).to eq(new_time_zone)
+    end
+
+    it 'cannot confirm with a password' do
+      change_account(sudo_password: password)
+      expect(session[:sudo_timestamp]).to eq(@sudo_before)
+      expect(time_zone).not_to eq(new_time_zone)
+    end
+
+    it 'is told to sign in again when the provider cannot confirm' do
+      SsoIdentity.unlink(user.login)
+      change_account
+      expect(sudo_form?).to be(false)
+      expect(response.body).not_to include('sso-sudo-form')
+      expect(page.at_css('#sso-sudo-sign-in').text).to include('has no password in Redmine')
+
+      post "/users/#{user.id}/email_addresses", params: { email_address: { address: new_mail } }, xhr: true
+      expect(response.body).to include('sso-sudo-sign-in')
+      expect(response.body).not_to include('sso-sudo-form')
+    end
+  end
+
+  it 'leaves the password field to a user of any other authentication mode' do
+    mode = AuthSource.create!(name: "Mode #{SecureRandom.hex(4)}")
+    user.update_columns(auth_source_id: mode.id)
+    change_account
+    expect(sudo_form?).to be(true)
+    expect(page.at_css('#sso-sudo-submit')).to be_present
+    user.update_columns(auth_source_id: nil)
+    mode.destroy
+  end
+
   it 'leaves the confirmation with the password as it is' do
     change_account(sudo_password: 'wrong')
     expect(sudo_form?).to be(true)

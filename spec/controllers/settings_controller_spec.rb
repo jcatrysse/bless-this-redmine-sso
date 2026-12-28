@@ -112,6 +112,37 @@ if defined?(SettingsController) && defined?(Setting)
       end
     end
 
+    describe 'the authentication mode' do
+      let(:mode) { AuthSource.create!(name: "Mode #{SecureRandom.hex(4)}") }
+
+      after { mode.destroy }
+
+      def options
+        Nokogiri::HTML(response.body).css("select[name='settings[oauth_auth_source_id]'] option")
+      end
+
+      it 'can be any mode of this Redmine, or none' do
+        mode
+        Setting.plugin_bless_this_redmine_sso = {}
+        get :plugin, params: { id: 'bless_this_redmine_sso' }
+        expect(options.map { |option| [option.text, option['value']] })
+          .to eq([['Any account', '']] + AuthSource.order(:name).map { |source| [source.name, source.id.to_s] })
+        expect(options.select { |option| option['selected'] }.map(&:text)).to be_empty.or eq(['Any account'])
+        expect(response.body).not_to include('oauth_auth_source_warning')
+      end
+
+      it 'stays chosen, also when it does not exist any more' do
+        Setting.plugin_bless_this_redmine_sso = { 'oauth_auth_source_id' => mode.id.to_s }
+        get :plugin, params: { id: 'bless_this_redmine_sso' }
+        expect(options.select { |option| option['selected'] }.map(&:text)).to eq([mode.name])
+
+        mode.destroy
+        get :plugin, params: { id: 'bless_this_redmine_sso' }
+        expect(options.select { |option| option['selected'] }.pluck('value')).to eq([mode.id.to_s])
+        expect(Nokogiri::HTML(response.body).at_css('#oauth_auth_source_warning').text).to include('no longer exists')
+      end
+    end
+
     it 'renders missing flags unchecked' do
       Setting.plugin_bless_this_redmine_sso = { 'oauth_provider_name' => 'X' }
       get :plugin, params: { id: 'bless_this_redmine_sso' }

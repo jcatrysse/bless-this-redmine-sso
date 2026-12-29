@@ -15,11 +15,11 @@ nl:
     problem_tenant_missing: "Microsoft-tenant is verplicht (ID of domein, niet 'common', 'organizations' of 'consumers')"
     label_enable_oauth_sso: "OAuth SSO inschakelen"
     warning_sso_only: "Waarschuwing: alleen-SSO modus"
-    warning_sso_only_tip_html: "<strong>Het inschakelen van de alleen-SSO modus schakelt het standaard inlogformulier met gebruikersnaam/wachtwoord uit.</strong><br>Als je niet kunt inloggen via je OAuth-provider, kun je deze instelling uitschakelen via het rake-commando:"
+    warning_sso_only_tip_html: "<strong>Het inschakelen van de alleen-SSO modus schakelt het standaard inlogformulier met gebruikersnaam/wachtwoord uit.</strong><br>Als u niet kunt inloggen via uw OAuth-provider, kunt u deze instelling uitschakelen via het rake-commando:"
     warning_sso_only_command: "rake redmine:bless_this_sso:disable_sso_only"
     warning_sso_only_db_tip_html: "Of via de database als rake niet beschikbaar is:"
     warning_sso_only_db_command: "UPDATE settings SET value = REPLACE(value, 'oauth_sso_only: ''1''', 'oauth_sso_only: ''0'''), updated_on = CURRENT_TIMESTAMP WHERE name = 'plugin_bless_this_redmine_sso';"
-    warning_sso_only_footer_html: "<strong>Zorg ervoor dat je OAuth-configuratie correct werkt voordat je de alleen-SSO modus inschakelt!</strong>"
+    warning_sso_only_footer_html: <strong>Zorg ervoor dat uw OAuth-configuratie correct werkt voordat u de alleen-SSO modus inschakelt!</strong>
     label_sso_only_mode: "Alleen-SSO modus"
     label_disable_username_password_login: "Inloggen met gebruikersnaam/wachtwoord uitschakelen"
     label_quick_setup: "Snelle configuratie"
@@ -45,28 +45,28 @@ nl:
     placeholder_provider_name: "bijv. Bedrijfs-SSO, Google, enz."
     hint_provider_name: "Weergavenaam van de OAuth-provider op de inlogknop"
     label_client_id: "Client (applicatie) ID"
-    placeholder_client_id: "je-client-id"
+    placeholder_client_id: uw-client-id
     label_client_secret: "Client Secret"
-    placeholder_client_secret: "je-client-secret"
+    placeholder_client_secret: uw-client-secret
     hint_client_secret_keep: "Er is een secret opgeslagen dat niet wordt getoond; laat leeg om het te behouden"
     hint_client_secret_configuration: "Ingesteld in config/configuration.yml (%{key})"
     label_expected_issuer: "Verwachte issuer"
-    placeholder_expected_issuer: "https://jouw-provider.com"
-    hint_expected_issuer: "Verplicht: issuer-URL die moet overeenkomen in het ID-token. Voor Microsoft bevat die de ID van je tenant: https://login.microsoftonline.com/<tenant-ID>/v2.0"
+    placeholder_expected_issuer: https://uw-provider.com
+    hint_expected_issuer: "Verplicht: issuer-URL die moet overeenkomen in het ID-token. Voor Microsoft bevat die de ID van uw tenant: https://login.microsoftonline.com/<tenant-ID>/v2.0"
     label_expected_client_id: "Verwachte client-ID"
     placeholder_expected_client_id: "Audience overschrijven (optioneel)"
     hint_expected_client_id: "Audience/client-ID die in het ID-token aanwezig moet zijn (standaard de OAuth-client-ID)"
     label_jwks_url: "JWKS-URL"
-    placeholder_jwks_url: "https://jouw-provider.com/.well-known/jwks.json"
+    placeholder_jwks_url: https://uw-provider.com/.well-known/jwks.json
     hint_jwks_url: "Openbare JSON Web Key Set-endpoint gebruikt om RS256 ID-tokens te valideren"
     label_authorize_url: "Autorisatie-URL"
-    placeholder_authorize_url: "https://jouw-provider.com/oauth/authorize"
+    placeholder_authorize_url: https://uw-provider.com/oauth/authorize
     hint_authorize_url: "OAuth autorisatie-endpoint"
     label_token_url: "Token-URL"
-    placeholder_token_url: "https://jouw-provider.com/oauth/token"
+    placeholder_token_url: https://uw-provider.com/oauth/token
     hint_token_url: "OAuth tokenuitwisselings-endpoint"
     label_userinfo_url: "User Info-URL"
-    placeholder_userinfo_url: "https://jouw-provider.com/api/user"
+    placeholder_userinfo_url: https://uw-provider.com/api/user
     hint_userinfo_url: "Endpoint om gebruikersinformatie op te halen"
     label_scope: "Scope"
     placeholder_scope: "openid email profile"
@@ -77,7 +77,7 @@ nl:
     placeholder_redirect_uri: "Laat leeg om automatisch te genereren"
     hint_redirect_uri: "OAuth callback-URL (laat leeg om: %{url} te gebruiken)"
     label_logout_url: "Logout-URL (optioneel)"
-    placeholder_logout_url: "https://jouw-provider.com/logout"
+    placeholder_logout_url: https://uw-provider.com/logout
     hint_logout_url: "Getoond als link \"SSO-afmelden\" op de inlogpagina; afmelden bij Redmine beëindigt de providersessie niet"
     label_bypass_twofa: "Redmine-MFA overslaan"
     hint_bypass_twofa: "Sla Redmine's tweefactorauthenticatie over bij SSO-inloggen; indien uit vraagt Redmine na de SSO-login de code, of de activatie waar die verplicht is"
@@ -141,8 +141,8 @@ nl:
     label_sudo_confirm: "Bevestig om verder te gaan"
     text_sudo_provider: "Geen Redmine-wachtwoord? Log opnieuw in bij %{provider} om te bevestigen."
     text_sudo_provider_only: "Log opnieuw in bij %{provider} om te bevestigen."
-    text_sudo_sign_in_again: "Je account heeft geen wachtwoord in Redmine. Log uit, log opnieuw in en herhaal je actie."
-    text_sudo_confirmed: "Bevestigd. Je actie wordt uitgevoerd."
+    text_sudo_sign_in_again: Uw account heeft geen wachtwoord in Redmine. Log uit, log opnieuw in en herhaal uw actie.
+    text_sudo_confirmed: Bevestigd. Uw actie wordt uitgevoerd.
     button_sudo_continue: "Doorgaan"
     button_sudo_retry: "Opnieuw proberen"
     label_sso_logout: "SSO-afmelden"
@@ -168,11 +168,11 @@ nl:
     error_id_token_invalid_tenant: "Onverwachte tenant in het ID-token"
     error_id_token_invalid_audience: "Onverwachte audience in het ID-token"
     error_id_token_expired: "ID-token is verlopen"
-    error_sudo_other_identity: "Niet bevestigd: je logde bij %{provider} in met een account dat niet aan deze Redmine-gebruiker gekoppeld is"
-    error_sudo_no_auth_time: "Niet bevestigd: %{provider} vermeldt niet wanneer je inlogde. Een beheerder moet de claim auth_time aan het ID-token toevoegen"
-    error_sudo_old_sign_in: "Niet bevestigd: je login bij %{provider} is te lang geleden. Vul daar opnieuw je gegevens in"
-    error_sudo_expired: "Deze bevestiging is verlopen. Ga terug en herhaal je actie"
-    error_sudo_too_large: "Dit formulier is te groot om zo te bevestigen. Log uit en weer in via SSO en herhaal dan je actie"
+    error_sudo_other_identity: "Niet bevestigd: u logde bij %{provider} in met een account dat niet aan deze Redmine-gebruiker gekoppeld is"
+    error_sudo_no_auth_time: "Niet bevestigd: %{provider} vermeldt niet wanneer u inlogde. Een beheerder moet de claim auth_time aan het ID-token toevoegen"
+    error_sudo_old_sign_in: "Niet bevestigd: uw login bij %{provider} is te lang geleden. Vul daar opnieuw uw gegevens in"
+    error_sudo_expired: Deze bevestiging is verlopen. Ga terug en herhaal uw actie
+    error_sudo_too_large: Dit formulier is te groot om zo te bevestigen. Log uit en weer in via SSO en herhaal dan uw actie
     error_id_token_signature: "ID-token-handtekening kon niet worden geverifieerd"
     error_id_token_missing_jwks_url: "JWKS-URL moet worden geconfigureerd om RS256 ID-tokens te verifiëren"
     error_id_token_missing_kid: "ID-token bevat geen sleutelidentifier (kid) in de header"

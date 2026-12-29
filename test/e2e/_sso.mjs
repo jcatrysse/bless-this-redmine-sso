@@ -27,23 +27,61 @@ export const DEFAULTS = {
   oauth_case_insensitive_login: '1', oauth_default_groups: '',
 };
 
-// Replaces the plugin settings with DEFAULTS + overrides. "<group:Name>" and
-// "<cf:Name>" are resolved to ids on the server.
+const GLOBAL = ['oauth_enabled', 'oauth_sso_only', 'oauth_sudo_max_age'];
+const attribute = (key) => ({ oauth_auth_source_id: 'accounts' }[key] || key.replace(/^oauth_(provider_)?/, ''));
+
+// One provider with DEFAULTS + overrides, and the settings for all providers.
+// "<group:Name>" and "<cf:Name>" are resolved to ids on the server.
 export function configure(overrides = {}) {
-  const settings = { ...DEFAULTS, ...overrides };
+  const settings = { oauth_auth_source_id: 'any', ...DEFAULTS, ...overrides };
   return rails(`
     s = JSON.parse(${JSON.stringify(JSON.stringify(settings))})
     s.transform_values! { |v| v.to_s.gsub(/<group:([^>]+)>/) { Group.find_by!(lastname: $1).id.to_s } }
     s.keys.grep(/<cf:/).each { |k| s[k.sub(/<cf:([^>]+)>/) { UserCustomField.find_by!(name: $1).id.to_s }] = s.delete(k) }
-    Setting.plugin_bless_this_redmine_sso = s
-    puts Setting.plugin_bless_this_redmine_sso.size`);
+    fields, s = s.partition { |k, _| k.start_with?('oauth_custom_field_') }.map(&:to_h)
+    Setting.plugin_bless_this_redmine_sso = s.slice(*%w[${GLOBAL.join(' ')}])
+    SsoProvider.delete_all
+    provider = SsoProvider.new(s.except(*%w[${GLOBAL.join(' ')}]).transform_keys { |k| k == 'oauth_auth_source_id' ? 'accounts' : k.sub(/\\Aoauth_(provider_)?/, '') })
+    provider.custom_fields = fields.transform_keys { |k| k.delete_prefix('oauth_custom_field_') }
+    provider.save!
+    puts provider.id`);
+}
+
+// A second provider next to the one of configure().
+export function addProvider(attributes) {
+  return rails(`puts SsoProvider.create!(JSON.parse(${JSON.stringify(JSON.stringify(attributes))})).id`);
+}
+
+// What is stored for the first provider, or for all of them, as JSON.
+export function stored(key) {
+  return GLOBAL.includes(key)
+    ? rails(`puts Setting.plugin_bless_this_redmine_sso['${key}'].inspect`)
+    : rails(`puts SsoProvider.sorted.first.public_send(:${attribute(key)}).inspect`);
+}
+
+// Saves the form of a provider or the settings, with the sudo password when asked.
+export async function submitForm(t) {
+  await t.page.locator('#content form input[type=submit][name=commit]').last().click();
+  await t.settle();
+  await t.sudo();
+}
+
+// Opens the providers the way an administrator does.
+export async function openProviders(t, name = null) {
+  await t.go('/admin');
+  await t.page.locator('#admin-menu a.bless-this-sso').click();
+  await t.page.waitForSelector('#content a.icon-add');
+  if (!name) return;
+  await t.page.locator('#sso-providers td.name a', { hasText: name }).first().click();
+  await t.page.waitForSelector('#sso-provider-form');
+  await t.settle();
 }
 
 // Clicks the SSO button on /login (or follows the SSO-only redirect from
 // `start`), picks `who` at the provider and waits until the browser is back.
 export async function ssoLogin(t, who, { start = '/login', button = true } = {}) {
   await t.page.goto(t.BASE + start);
-  if (button) await t.page.click('#oauth-login-submit');
+  if (button) await t.page.click('.oauth-login-submit');
   await t.page.waitForURL(u => u.href.startsWith(IDP), { timeout: 15000 });
   await t.page.click(`#as-${who}`);
   await t.page.waitForURL(u => u.href.startsWith(t.BASE), { timeout: 15000 });

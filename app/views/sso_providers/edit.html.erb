@@ -1,0 +1,11 @@
+<%= title [l(:menu_bless_this_sso), sso_providers_path], @provider.name_was %>
+
+<% if @provider.errors.empty? && @provider.active? && BlessThisRedmineSso::Connection.enabled? %>
+  <%= render partial: 'problems', locals: { problems: @provider.problems } %>
+<% end %>
+
+<%= labelled_form_for @provider, as: :sso_provider, url: sso_provider_path(@provider), html: { id: 'sso-provider-form' } do |f| %>
+  <%= render partial: 'form', locals: { f: f, provider: @provider } %>
+  <%= submit_tag l(:button_save) %>
+  <%= link_to l(:button_cancel), sso_providers_path %>
+<% end %>

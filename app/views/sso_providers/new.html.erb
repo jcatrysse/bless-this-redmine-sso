@@ -1,0 +1,12 @@
+<%= title [l(:menu_bless_this_sso), sso_providers_path], sso_text(:label_provider_new) %>
+
+<% taken = SsoProvider.find_by(accounts: SsoProvider::ANY) %>
+<% if taken && @provider.errors.empty? %>
+  <div class="flash warning"><%= notice_icon('warning') %><%= sso_text(:error_accounts_any_other, name: taken.name) %></div>
+<% end %>
+
+<%= labelled_form_for @provider, as: :sso_provider, url: sso_providers_path, html: { id: 'sso-provider-form' } do |f| %>
+  <%= render partial: 'form', locals: { f: f, provider: @provider } %>
+  <%= submit_tag l(:button_create) %>
+  <%= link_to l(:button_cancel), sso_providers_path %>
+<% end %>

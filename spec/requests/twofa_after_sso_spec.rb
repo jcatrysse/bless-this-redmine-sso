@@ -27,12 +27,12 @@ RSpec.describe 'Two-factor authentication after an SSO login', type: :request do
   before do
     @twofa_setting = Setting.twofa
     Setting.twofa = '1'
-    Setting.plugin_bless_this_redmine_sso = {
+    configure_sso(
       'oauth_enabled' => '1', 'oauth_client_id' => 'cid', 'oauth_client_secret' => secret,
       'oauth_authorize_url' => 'https://id.example.com/authorize', 'oauth_token_url' => 'https://id.example.com/token',
       'oauth_userinfo_url' => 'https://id.example.com/userinfo', 'oauth_expected_issuer' => 'https://id.example.com',
       'oauth_login_field' => 'preferred_username', 'oauth_bypass_twofa' => bypass, 'oauth_update_existing' => '1'
-    }
+    )
   end
 
   after do
@@ -140,8 +140,7 @@ RSpec.describe 'Two-factor authentication after an SSO login', type: :request do
     let(:about) { 'short' }
 
     before do
-      Setting.plugin_bless_this_redmine_sso =
-        Setting.plugin_bless_this_redmine_sso.merge("oauth_custom_field_#{field.id}" => 'about')
+      @sso_provider.update!(custom_fields: { field.id => 'about' })
     end
 
     after { field.destroy }

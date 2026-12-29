@@ -1,0 +1,44 @@
+<div class="contextual">
+  <%= link_to sprite_icon('add', sso_text(:label_provider_new)), new_sso_provider_path, class: 'icon icon-add' %>
+  <%= link_to sprite_icon('settings', l(:label_settings)), plugin_settings_path(:bless_this_redmine_sso), class: 'icon icon-settings' %>
+</div>
+
+<%= title l(:menu_bless_this_sso) %>
+
+<% unless BlessThisRedmineSso::Connection.enabled? %>
+  <div class="flash warning"><%= notice_icon('warning') %><%= sso_text(:text_sso_off) %></div>
+<% end %>
+<%= render partial: 'problems', locals: { problems: BlessThisRedmineSso::Connection.all_problems } %>
+
+<% if @providers.any? %>
+  <div class="autoscroll">
+  <table class="list" id="sso-providers">
+    <thead>
+      <tr>
+        <th><%= l(:field_name) %></th>
+        <th><%= sso_text(:label_expected_issuer) %></th>
+        <th><%= sso_text(:label_accounts) %></th>
+        <th><%= sso_text(:label_linked_users) %></th>
+        <th><%= l(:field_active) %></th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      <% @providers.each do |provider| %>
+        <tr id="sso-provider-<%= provider.id %>">
+          <td class="name"><%= link_to provider.name, edit_sso_provider_path(provider) %></td>
+          <td class="text"><%= provider.expected_issuer %></td>
+          <td class="text"><%= sso_accounts_label(provider, @auth_source_names) %></td>
+          <td><%= @user_counts[provider.identity_issuer] || 0 %></td>
+          <td class="tick"><%= checked_image provider.active? %></td>
+          <td class="buttons">
+            <%= delete_link sso_provider_path(provider), data: { confirm: sso_text(:text_provider_destroy) } %>
+          </td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+  </div>
+<% else %>
+  <p class="nodata"><%= l(:label_no_data) %></p>
+<% end %>

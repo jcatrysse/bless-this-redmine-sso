@@ -7,9 +7,9 @@ module BlessThisRedmineSso
     # form is left out for a user who has no password at all.
     module SudoFormPatch
       def render_sudo_form(param_names)
-        locals = { button: BlessThisRedmineSso::SudoConfirmation.offered_to?(User.current),
+        locals = { provider: BlessThisRedmineSso::SudoConfirmation.provider_for(User.current),
                    password: BlessThisRedmineSso::SudoConfirmation.password_accepted?(User.current) }
-        return super if locals == { button: false, password: true }
+        return super if locals == { provider: nil, password: true }
 
         @sudo_form ||= Redmine::SudoMode::Form.new
         @sudo_form.original_fields = params.slice(*param_names)

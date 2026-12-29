@@ -6,3 +6,7 @@
 #oauth-login input[type=text], #oauth-login input[type=password] {margin-bottom: 15px;}
 #oauth-login a.lost_password {float:right; font-weight:normal;}
 #oauth-login h3 {text-align: center;}
+#oauth-login a {color: #169;}
+#oauth-login form {display: block;}
+#oauth-login form + form {margin-top: 15px;}
+#oauth-login input[type=submit] {height: auto; min-height: 29px; white-space: normal;}

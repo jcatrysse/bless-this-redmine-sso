@@ -5,6 +5,7 @@ A comprehensive OAuth/OpenID Connect SSO plugin for Redmine that supports any OA
 ## Features
 
 - **Universal OAuth Support**: Works with any OAuth 2.0/OpenID Connect provider
+- **Several Providers**: Each with its own app registration, accounts and login button, see [Several providers](#several-providers)
 - **Flexible Authentication**: Optional SSO-only mode or hybrid with username/password
 - **User Provisioning**: Automatic user creation from OAuth provider data
 - **Admin Configuration**: Easy setup through Redmine's admin interface
@@ -37,7 +38,7 @@ A comprehensive OAuth/OpenID Connect SSO plugin for Redmine that supports any OA
 ## Configuration
 
 ### Web Interface
-1. Go to **Administration → Plugins → OAuth SSO Plugin → Configure**
+1. Go to **Administration → BlessThis SSO** and choose **New OAuth provider**, or open the one that is there
 
 2. *(Optional)* Use the **Quick Setup** wizard to fetch OpenID Connect metadata automatically:
    - Pick a provider template (Google, Microsoft Entra ID, Casdoor, or Custom).
@@ -62,12 +63,12 @@ A comprehensive OAuth/OpenID Connect SSO plugin for Redmine that supports any OA
     - **Update Existing Users**: Synchronize name, email, and mapped custom fields on each OAuth login (enabled by default)
     - **Match Users by Email**: Allow linking to existing accounts when emails match but logins differ (disabled by default). Only the address in the `email` claim counts, and only when the provider sends `email_verified: true`
     - **Case-insensitive Login Matching**: Treat OAuth usernames as matching existing logins even when casing differs (enabled by default; disable to require an exact match)
-    - **Only accounts with authentication mode**: Limit linking and creating to the accounts of one authentication mode (any account by default), see [Accounts of one authentication mode](#accounts-of-one-authentication-mode)
+    - **Accounts of this provider**: Which accounts can be linked and created (any account by default), see [Accounts of a provider](#accounts-of-a-provider)
     - **Bypass Redmine MFA**: Skip Redmine's two-factor authentication for SSO logins, see [Two-Factor Authentication](#two-factor-authentication)
     - **Default Group IDs**: Comma-separated list of group IDs added to new users
     - **Logout URL**: Optional provider logout endpoint, offered as an "SSO Logout" link on the login page (signing out of Redmine does not end the provider session)
 
-4. **Optional**: Enable "SSO-Only Mode" to disable username/password login
+4. Turn SSO on under **Settings**, at the top of the list of providers. What is the same for all providers is there: SSO on or off, "SSO-Only Mode" to disable username/password login, and the maximum age of a confirmation
 
 ### Command Line Interface
 Run all tasks with `bundle exec rake` from your Redmine directory. The `redmine:bless_this_sso:configure` task accepts environment variables so you can script repeatable setups.
@@ -113,7 +114,23 @@ Discovery options:
 
 When discovery succeeds the task prints the URL it queried, applies the returned authorization/token/userinfo/JWKS endpoints, fills the scope and recommended mapping preset, and echoes any missing optional fields as warnings. You can override the discovered values in the same command by appending other `OAUTH_*` variables.
 
-After configuration you can enable SSO-only mode or tweak behaviour with the management tasks shown below. Running `configure` again will overwrite previous plugin settings, so include all overrides you care about each time.
+After configuration you can enable SSO-only mode or tweak behaviour with the management tasks shown below. Running `configure` again will overwrite the previous settings of that provider, so include all overrides you care about each time.
+
+#### Which provider
+
+A task is about the first provider. Add `PROVIDER=` with an ID (the number in the address of its page) or a name for another one; `configure` with a new name adds that provider:
+
+```bash
+bundle exec rake redmine:bless_this_sso:configure PROVIDER="Company B" \
+  OAUTH_PROVIDER=microsoft \
+  OAUTH_MICROSOFT_TENANT=580db9c2-c9b5-4666-9ca4-3f389ee311fc \
+  OAUTH_CLIENT_ID=your-client-id \
+  OAUTH_CLIENT_SECRET=your-client-secret \
+  OAUTH_AUTH_SOURCE_ID=4
+bundle exec rake redmine:bless_this_sso:disable PROVIDER="Company B"
+```
+
+`enable` and `disable` without `PROVIDER` turn SSO on or off for all providers, with it only that provider. `configure` without `PROVIDER` also turns SSO on and SSO-only mode off, as it always did; with it, those settings stay as they are.
 
 ## Testing
 
@@ -134,7 +151,7 @@ All specs live inside the plugin's `spec/` directory and require the Rails test 
 - `OAUTH_SUDO_MAX_AGE` - how many minutes ago the sign-in to confirm sudo mode may be (1 to 60, default 5).
 - `OAUTH_CASE_INSENSITIVE_LOGIN` - set to `1` (default) or `0` to control case-insensitive login matching.
 - `OAUTH_DEFAULT_GROUPS` - comma-separated Redmine group IDs assigned to new users.
-- `OAUTH_AUTH_SOURCE_ID` - only link and create accounts with this authentication mode (its ID, the number in the address of its page; empty for any account).
+- `OAUTH_AUTH_SOURCE_ID` - the [accounts of the provider](#accounts-of-a-provider): the ID of an authentication mode (the number in the address of its page), `internal`, `own` or `any`. When it is not given: any account for the only provider; with more providers, what was set before, or `own` for a new one.
 - `OAUTH_REDIRECT_URI` - force a specific callback URL (leave blank to auto-generate).
 - `OAUTH_EXPECTED_ISSUER` (required; discovery fills it), `OAUTH_EXPECTED_CLIENT_ID`, `OAUTH_JWKS_URL` - ID token validation.
 - `OAUTH_AUTHORIZE_URL`, `OAUTH_TOKEN_URL`, `OAUTH_USERINFO_URL`, `OAUTH_LOGOUT_URL` - explicit endpoint overrides that replace discovery results.
@@ -241,9 +258,11 @@ Microsoft Azure AD requires the `User.Read` scope and administrator consent in t
 ## SSO-Only Mode
 
 When enabled, SSO-Only mode will:
-- Redirect all login attempts to your OAuth provider
+- Redirect all login attempts to your OAuth provider, or show a page to choose one when several are active
 - Disable the username/password login form
 - Show a warning about database recovery if OAuth fails
+
+The last active provider cannot be deleted or made inactive while SSO-Only mode is on.
 
 **Important**: If you can't log in through OAuth, disable SSO-only mode via rake command:
 ```bash
@@ -276,7 +295,7 @@ provider, see below.
 
 Redmine asks for the password again before sensitive actions (`sudo_mode` in
 `config/configuration.yml`, on by default). A user whose account is linked to an identity at the
-provider also gets the button **Confirm with** (name of the provider) there: it asks the provider for a new
+provider that is active also gets the button **Confirm with** (name of the provider) there: it asks the provider for a new
 sign-in, and when that is done the action continues, as after the right password. The password
 stays an option for who has one.
 
@@ -300,7 +319,7 @@ again. A plugin says this about its mode with a method `sso_only?` that returns 
 
 ## Two-Factor Authentication
 
-With **Bypass Redmine MFA** on (the default, under the User Provisioning settings), an SSO login does not ask for Redmine's own two-factor authentication: leave it on when the provider already asks for a second factor. With the option off, a user who has two-factor authentication in Redmine gets Redmine's page for the code after the SSO login and is signed in only with a valid code, as after a password login; the link and the profile are also taken over only then (custom fields only when they are short enough to keep until the code); where Redmine requires it and the user has none, Redmine asks to activate it. To switch it off, use the settings page or run `rake redmine:bless_this_sso:disable_bypass_twofa` (or set `OAUTH_BYPASS_TWOFA=0` when using the `configure` task).
+With **Bypass Redmine MFA** on (the default, set per provider), an SSO login does not ask for Redmine's own two-factor authentication: leave it on when the provider already asks for a second factor. With the option off, a user who has two-factor authentication in Redmine gets Redmine's page for the code after the SSO login and is signed in only with a valid code, as after a password login; the link and the profile are also taken over only then (custom fields only when they are short enough to keep until the code); where Redmine requires it and the user has none, Redmine asks to activate it. To switch it off, use the page of the provider or run `rake redmine:bless_this_sso:disable_bypass_twofa` (or set `OAUTH_BYPASS_TWOFA=0` when using the `configure` task).
 
 ## Logout Flow
 
@@ -308,7 +327,29 @@ When a user signs out of Redmine, only the Redmine session ends; the session wit
 provider stays, so the next SSO login goes through without asking for credentials again.
 
 If a **Logout URL** is configured, the login page shows an extra **SSO Logout** link to it, for
-users who also want to end their session with the provider.
+users who also want to end their session with the provider. With several providers the link has the
+name of the provider.
+
+## Several providers
+
+For companies with a tenant of their own: every provider has its own app registration (client ID,
+secret, endpoints, expected issuer), mapping, provisioning, MFA bypass and logout URL, and a button
+**Login with** (its name) on the login page. The redirect URI is the same for all of them.
+
+An account belongs to one provider. Somebody with an account in two tenants gets two accounts in
+Redmine:
+
+- the **Expected issuer** is different for every provider, and tells which linked accounts it has;
+- so are the **Accounts of this provider**. Before a second provider can be added, the first one has
+  to say which accounts it takes, instead of any account;
+- an identity of one provider never links to or signs in with an account of another, whatever its
+  login or address is;
+- when a provider is made inactive or deleted, its accounts cannot sign in through SSO any more, at
+  another provider neither. An administrator can remove the link (see below) and move the account to
+  the authentication mode of the other provider.
+
+Logins and mail addresses are unique in Redmine. When a provider creates an account with a login or
+address that another account already has, it is refused; give one of them another one.
 
 ## Linked accounts
 
@@ -331,21 +372,34 @@ the old link; the next SSO login with that login makes the new one:
 bundle exec rake redmine:bless_this_sso:unlink LOGIN=jsmith RAILS_ENV=production
 ```
 
-A link belongs to one issuer. After a change of the **Expected issuer** (another provider or
-tenant) every account is linked again at its next login; the old links stay in the table
-`sso_identities` and count again when the old issuer comes back. Deleting a user deletes the links.
+An account has one link, and it belongs to one issuer. After a change of the **Expected issuer** the
+accounts that were linked are refused, because the new issuer can be another company. When it is the
+same one, remove the old links and every account is linked again at its next login:
 
-## Accounts of one authentication mode
+```bash
+bundle exec rails runner -e production "puts SsoIdentity.where(issuer: 'https://old.example.com').delete_all"
+```
+
+Without that, the old links count again when the old issuer comes back. Deleting a user deletes the link.
+
+## Accounts of a provider
 
 By default a first SSO login can be linked to any account with the same login (or verified email),
-also to an account with a password of its own that was made on purpose. With **Only accounts with
-authentication mode** set:
+also to an account with a password of its own that was made on purpose. **Accounts of this provider**
+limits that:
+
+- **Any account**: only possible when it is the only provider;
+- **Accounts without an authentication mode**: the accounts with a password in Redmine;
+- **Only accounts that it creates**: a first login is never linked to an existing account;
+- an **authentication mode**: only the accounts with that mode.
+
+With an authentication mode:
 
 - only accounts with that mode are linked; another account with the same login is refused, and the
   Redmine log says why;
 - an account made by **Auto-create Users** gets that mode and no Redmine password, so there is no
   "Change password" and no lost-password mail for it either;
-- an account that is linked already keeps working, whatever its mode is.
+- an account that is linked already keeps working, unless it has the mode of another provider.
 
 When the mode is deleted, nothing is linked or created until another one is chosen.
 
@@ -367,38 +421,42 @@ The client secret can be kept out of the database, in Redmine's `config/configur
 ```yaml
 production:
   bless_this_sso_client_secret: your-client-secret
+  bless_this_sso_client_secret_2: the-client-secret-of-provider-2
 ```
 
-It then goes before the value on the settings page, which shows that it is set there. A secret
-that was saved in the settings before stays in the database: make a new secret at the provider
+The key without a number is for the provider with ID 1, where the settings of earlier versions go.
+The others have their ID after it, the number in the address of their page.
+
+It then goes before the value of the provider, and its page shows that it is set there. A secret
+that was saved before stays in the database: make a new secret at the provider
 for the file, and withdraw the old one.
 
 ## User Mapping
 
-The plugin maps OAuth user data to Redmine fields using configurable lists of JSON keys. In the plugin settings you can define comma-separated lists for each field; the first non-blank value found in the user info response is used. When none of the login fields is in the response, the login of an account that is not linked yet is refused. You can use any key as login field, for example `preferred_username`, `userPrincipalName`, `upn`, `email`, `sub` or a key of your own provider.
+The plugin maps OAuth user data to Redmine fields using configurable lists of JSON keys. For every provider you can define comma-separated lists for each field; the first non-blank value found in the user info response is used. When none of the login fields is in the response, the login of an account that is not linked yet is refused. You can use any key as login field, for example `preferred_username`, `userPrincipalName`, `upn`, `email`, `sub` or a key of your own provider.
 
-The login field only counts at the first SSO login, when an account gets linked (see [Linked accounts](#linked-accounts)). Choose one that is unique and that users cannot change themselves. A display name such as `name` is neither: someone could get the account of somebody else at that first login, and the settings page warns about it. Use `email` only when the provider verifies the addresses.
+The login field only counts at the first SSO login, when an account gets linked (see [Linked accounts](#linked-accounts)). Choose one that is unique and that users cannot change themselves. A display name such as `name` is neither: someone could get the account of somebody else at that first login, and the page of the provider warns about it. Use `email` only when the provider verifies the addresses.
 
 A preset dropdown is available to load default mappings for common providers (Generic OpenID, Microsoft Azure AD, Google, Casdoor). After selecting a preset you can still adjust the fields manually. To see which keys your provider returns and how they resolve, run `rake redmine:bless_this_sso:validate_flow`.
 
-The following settings are available (defaults shown):
+These are the defaults:
 
-- **`oauth_login_field`** - `preferred_username,sub,login,userPrincipalName`
-- **`oauth_email_field`** - `email,mail,userPrincipalName`
-- **`oauth_firstname_field`** - `given_name,firstName,first_name,givenName`
-- **`oauth_lastname_field`** - `family_name,lastName,last_name,sn`
+- **Login Field(s)** - `preferred_username,sub,login,userPrincipalName`
+- **Email Field(s)** - `email,mail,userPrincipalName`
+- **First Name Field(s)** - `given_name,firstName,first_name,givenName`
+- **Last Name Field(s)** - `family_name,lastName,last_name,sn`
 
 For each custom field on the Redmine user object an additional setting appears. Enter a comma-separated list of OAuth response keys; the first non-blank value populates that custom field. Leave the field blank to ignore it.
 
 ### Example: Microsoft Azure AD
 
-For Microsoft Azure AD / Microsoft Graph the defaults already include the correct keys:
+The Microsoft preset fills in:
 
 ```
-oauth_login_field: userPrincipalName
-oauth_email_field: mail,userPrincipalName
-oauth_firstname_field: givenName
-oauth_lastname_field: sn,surname
+Login Field(s): userPrincipalName
+Email Field(s): mail,userPrincipalName
+First Name Field(s): givenName
+Last Name Field(s): sn,surname
 ```
 
 ## Security
@@ -408,7 +466,8 @@ oauth_lastname_field: sn,surname
 - PKCE in the OAuth flow, on by default
 - Token, JWKS, user info and discovery URLs only over https (plain http is accepted for localhost)
 - Accounts are linked to the identity at the provider, not to a login or address
-- The client secret is not shown in the settings
+- An account belongs to one provider, also when logins or addresses are the same at another one
+- The client secret is not shown in the pages, nor written to the log
 - Validates OAuth responses before user creation
 - Generates secure random passwords for OAuth users
 - Logs all authentication attempts for auditing
@@ -427,8 +486,8 @@ oauth_lastname_field: sn,surname
 3. Ensure Redmine has permissions to create users
 
 ### After an update from an earlier version
-1. Run the plugin migrations: the links between accounts and identities have their own table
-2. Open the settings page: it lists what is missing (an expected issuer, an https URL). SSO logins are refused until that list is empty
+1. Run the plugin migrations: the settings become the first provider, and the links between accounts and identities have their own table. The app registration at the provider does not change
+2. Open Administration → BlessThis SSO: it lists what is missing (an expected issuer, an https URL). SSO logins are refused until that list is empty
 3. For Microsoft, check that the expected issuer contains your tenant ID and that the login field is in the user info (`userPrincipalName` with the Graph URL)
 4. Earlier versions filled in `name` as the first login field. Where that list was never changed, `name` is left out now. If your logins really come from `name`, enter it as login field yourself
 5. The values you saved for auto-create, PKCE and the MFA bypass stay as they are; consider turning PKCE on

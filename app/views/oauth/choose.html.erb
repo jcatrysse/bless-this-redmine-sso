@@ -1,0 +1,12 @@
+<% html_title l(:label_login) %>
+<% providers = SsoProvider.available.to_a %>
+<% if providers.any? %>
+  <div id="oauth-login">
+    <%= render partial: 'oauth/login_buttons', locals: { providers: providers } %>
+    <% providers.select { |provider| provider.logout_url.present? }.each do |provider| %>
+      <p><%= render partial: 'oauth/logout_link', locals: { provider: provider, many: providers.many? } %></p>
+    <% end %>
+  </div>
+<% else %>
+  <p class="nodata"><%= l(:text_no_provider, scope: :bless_this_redmine_sso) %></p>
+<% end %>

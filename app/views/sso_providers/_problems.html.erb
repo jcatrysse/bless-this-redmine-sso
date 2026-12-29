@@ -1,0 +1,6 @@
+<% if problems.any? %>
+  <div id="errorExplanation">
+    <%= l(:label_configuration_problems, scope: :bless_this_redmine_sso) %>
+    <ul><%= safe_join(problems.map { |problem| content_tag('li', problem) }) %></ul>
+  </div>
+<% end %>

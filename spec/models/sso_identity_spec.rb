@@ -32,10 +32,12 @@ RSpec.describe 'SsoIdentity' do
     expect { link(users[1], 's-1') }.to raise_error(ActiveRecord::RecordNotUnique)
   end
 
-  it 'is the only one of a user at an issuer' do
+  # An account belongs to one provider (Jan, 2026-12-29); before that a user
+  # could have one at every issuer.
+  it 'is the only one of a user, also at another issuer' do
     link(users[0], 's-1')
-    link(users[0], 's-1', issuer: 'https://other.example.com')
     expect { link(users[0], 's-2') }.to raise_error(ActiveRecord::RecordNotUnique)
+    expect { link(users[0], 's-1', issuer: 'https://other.example.com') }.to raise_error(ActiveRecord::RecordNotUnique)
   end
 
   it 'tells subjects apart by case and accent' do
@@ -78,11 +80,12 @@ RSpec.describe 'SsoIdentity' do
     begin
       ActiveRecord::Migration.suppress_messages { plugin.migrate(0) }
       expect(connection.table_exists?(:sso_identities)).to be(false)
+      expect(connection.table_exists?(:sso_providers)).to be(false)
     ensure
       ActiveRecord::Migration.suppress_messages { plugin.migrate }
     end
     unique = connection.indexes(:sso_identities).select(&:unique).map(&:columns)
-    expect(unique).to contain_exactly(%w[issuer subject], %w[user_id issuer])
+    expect(unique).to contain_exactly(%w[issuer subject], %w[user_id])
     link(users[0], 's-1')
   end
 end

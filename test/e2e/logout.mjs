@@ -37,7 +37,7 @@ try {
 
   // the next SSO login goes through without prompt=login
   await t.go('/login');
-  await t.page.click('#oauth-login-submit');
+  await t.page.click('.oauth-login-submit');
   await t.page.waitForURL(u => u.href.startsWith(IDP));
   check(t, !idp.last('/authorize').query.prompt, 'next SSO login sends no prompt');
   await t.page.locator('#prompt').evaluate(el => { el.style.outline = '2px solid red'; });

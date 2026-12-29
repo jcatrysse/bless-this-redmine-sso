@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
-# The identity at the provider that a Redmine user signs in with: one per user
-# and issuer, and never shared by two users (both enforced by the database).
+# The identity at a provider that a Redmine user signs in with: one per user,
+# and never shared by two users (both enforced by the database). It belongs to
+# the provider with its issuer.
 class SsoIdentity < ApplicationRecord
   belongs_to :user
 
@@ -41,10 +42,11 @@ class SsoIdentity < ApplicationRecord
     end
 
     # Forgets the identities of a user, so the next SSO login links again.
-    # Returns how many there were, or nil without such a user.
-    def unlink(login)
+    # Returns how many there were, or nil without such a user. With an issuer,
+    # only the identity there.
+    def unlink(login, issuer = nil)
       user = User.find_by_login(login)
-      user && where(user_id: user.id).delete_all
+      user && where({ user_id: user.id, issuer: issuer }.compact).delete_all
     end
   end
 end

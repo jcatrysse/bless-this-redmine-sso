@@ -25,7 +25,7 @@ try {
   await t.anonymous();
   await t.go('/login?back_url=' + encodeURIComponent(t.BASE + '/issues/1'));
   await t.shot('login-page', 'Login page with the "Login with FakeIdP" button above the password form');
-  await t.page.click('#oauth-login-submit');
+  await t.page.click('.oauth-login-submit');
   await t.page.waitForURL(u => u.href.startsWith(IDP));
   const auth = idp.last('/authorize').query;
   check(t, auth.state && auth.state.length === 32, 'authorize sends a 32-char state');
@@ -159,7 +159,7 @@ try {
 
   await t.anonymous();
   await t.page.goto(t.BASE + '/login');
-  await t.page.click('#oauth-login-submit');
+  await t.page.click('.oauth-login-submit');
   await t.page.waitForURL(u => u.href.startsWith(IDP));
   await t.page.click('#deny');
   await t.page.waitForURL(u => u.href.startsWith(t.BASE));

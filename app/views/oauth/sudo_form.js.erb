@@ -2,8 +2,8 @@
 <% unless password %>
 $('#sudo-modal').dialog('option', 'title', '<%= escape_javascript l(:label_sudo_confirm, scope: :bless_this_redmine_sso) %>').children('form, .nodata').remove();
 <% end %>
-<% if button %>
-$('#sudo-modal').append('<%= escape_javascript render(partial: 'oauth/sudo_button', locals: { password: password }, formats: [:html]) %>');
+<% if provider %>
+$('#sudo-modal').append('<%= escape_javascript render(partial: 'oauth/sudo_button', locals: { provider: provider, password: password }, formats: [:html]) %>');
 <% else %>
 $('#sudo-modal').append('<%= escape_javascript content_tag(:p, l(:text_sudo_sign_in_again, scope: :bless_this_redmine_sso), class: 'nodata', id: 'sso-sudo-sign-in') %>');
 <% end %>

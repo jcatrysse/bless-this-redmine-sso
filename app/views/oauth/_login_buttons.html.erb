@@ -1,0 +1,7 @@
+<% providers.each do |provider| %>
+  <%= form_tag({ controller: 'oauth', action: 'authorize' }, method: :get) do %>
+    <%= hidden_field_tag 'provider', provider.id, id: nil %>
+    <%= hidden_field_tag 'back_url', params[:back_url], id: nil if params[:back_url].present? %>
+    <%= submit_tag l(:label_login_with_provider, scope: :bless_this_redmine_sso, provider: provider.name), name: nil, class: 'oauth-login-submit' %>
+  <% end %>
+<% end %>

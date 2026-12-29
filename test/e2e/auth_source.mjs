@@ -1,22 +1,17 @@
-// "Only accounts with authentication mode": the choice on the settings page, and
+// "Accounts of this provider": the choice in the form of the provider, and
 // what it changes for a first SSO login. Another account with the same login is
 // refused, an account with the mode is linked, a new account gets the mode and
 // no password, and a linked account keeps working.
 import { e2e } from '../../.codex/e2e/lib.mjs';
 import { startIdp } from './_fake_idp.mjs';
-import { configure, rails, ssoLogin, loggedInAs, check, showAccount } from './_sso.mjs';
+import { configure, rails, ssoLogin, loggedInAs, check, showAccount, openProviders, submitForm } from './_sso.mjs';
 
 const idp = await startIdp();
 const t = await e2e('auth_source');
-const select = () => t.page.locator('#settings_oauth_auth_source_id');
+const select = () => t.page.locator('#sso_provider_accounts');
 const mode = (login) => rails(`u = User.find_by_login('${login}'); puts u.auth_source ? u.auth_source.name : 'none'`);
 const setMode = (login, name) => rails(`User.find_by_login('${login}').update_columns(auth_source_id: AuthSource.find_by(name: '${name}')&.id)`);
 const text = async (selector) => (await t.page.locator(selector).count()) ? (await t.page.locator(selector).first().textContent()).trim() : '';
-async function openSettings() {
-  await t.page.locator('a[href$="/admin"]:visible').first().click();
-  await t.page.click('#admin-menu a.bless-this-sso');
-  await t.settle();
-}
 
 try {
   rails(`SsoIdentity.delete_all; User.find_by_login('sso.newbie')&.destroy
@@ -25,13 +20,13 @@ try {
   configure();
 
   await t.login('admin');
-  await openSettings();
-  check(t, (await select().locator('option').allTextContents()).join() === 'Any account,Directory,Old directory', 'the modes to choose from');
-  check(t, (await select().inputValue()) === '', 'any account by default');
+  await openProviders(t, 'FakeIdP');
+  check(t, (await select().locator('option').allTextContents()).join() === 'Any account,Accounts without an authentication mode,Only accounts that it creates,Directory,Old directory', 'the modes to choose from');
+  check(t, (await select().inputValue()) === 'any', 'any account by default');
   await select().selectOption({ label: 'Directory' });
-  await t.page.locator('#content form input[type=submit]').last().click();
-  await t.settle();
-  await t.page.reload();
+  await submitForm(t);
+  check(t, /Directory/.test(await text('#sso-providers tbody')), 'the list shows the mode');
+  await openProviders(t, 'FakeIdP');
   check(t, (await select().locator('option:checked').textContent()) === 'Directory', 'still there after a reload');
   await t.shot('setting', 'The authentication mode is chosen under User Provisioning');
 
@@ -62,7 +57,7 @@ try {
 
   rails(`User.find_by_login('sso.newbie').destroy; AuthSource.find_by(name: 'Directory').destroy`);
   await t.login('admin');
-  await openSettings();
+  await openProviders(t, 'FakeIdP');
   check(t, /no longer exists/.test(await text('#oauth_auth_source_warning')), 'warning about the deleted mode');
   await t.shot('deleted', 'The chosen mode was deleted: a warning, and the choice stays until another one is made');
   await t.anonymous();

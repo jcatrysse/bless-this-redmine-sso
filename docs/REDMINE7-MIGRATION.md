@@ -113,6 +113,8 @@ For this plugin (the former open questions):
 | e2e R7 MariaDB (`docs/e2e/mariadb`), 2026-10-06, before Q1-Q3 | 0 problems; historical, not rerun (PostgreSQL only) |
 | e2e before: feature_version_2.0.0 on 5.1.13 (`docs/e2e/before`) | 67 screenshots; 11 failed expectations, all the behaviour fixed here |
 | R7.0-stable-GEOxyz (`d69b485`), after the identity checks (2026-12-23), PostgreSQL 16 and MySQL 8.0 | rspec 193 examples, 0 failures on both |
+| R7.0-stable-GEOxyz (`d69b485`), several providers (2026-12-29), PostgreSQL 16 and MySQL 8.0 | rspec 320 examples, 0 failures on both; all scenarios in Chromium and Firefox, 0 problems (`docs/e2e` is Chromium) |
+| Migrations | `002` to `004` (2026-12-29), with and without earlier settings, run down and up on PostgreSQL 16, up on MySQL 8.0 |
 | Migrations | `001_create_sso_identities` (2026-12-23), run down and up on PostgreSQL 16 and MySQL 8.0 |
 
 **Review**
@@ -174,11 +176,13 @@ permissions; everything is admin-only or anonymous/login related.
 | function | how a user reaches it | scenario | screenshots |
 |---|---|---|---|
 | Admin menu entry "BlessThis SSO" | Administration | settings.mjs | settings-admin-menu |
-| Settings page (admin only; 403 for manager, reporter, outsider; login for anonymous) | Administration > BlessThis SSO | settings.mjs | settings-page, settings-refused-* |
+| List of providers; new, change, delete, inactive (admin only); a second provider needs its own accounts | Administration > BlessThis SSO | providers.mjs, settings.mjs | providers-* (12), settings-list, settings-provider |
+| Settings page (admin only; 403 for manager, reporter, outsider; login for anonymous) | Administration > BlessThis SSO > Settings | settings.mjs | settings-page, settings-refused-* |
 | SSO-only lock-out warning | ticking SSO-only on the settings page | settings.mjs | settings-sso-only-warning |
-| Mapping presets | settings page, Mapping preset | settings.mjs | settings-mapping-preset |
-| OpenID discovery (POST /oauth/discover, admin only) | settings page, "Load settings from discovery" | settings.mjs | settings-discovery-success, settings-discovery-failure, settings-refused-* |
-| Saving settings (sudo mode) | settings page, Apply | settings.mjs, twofa_sudo.mjs | settings-saved, settings-login-button-after-save, twofa_sudo-sudo-* |
+| Mapping presets | page of the provider, Mapping preset | settings.mjs | settings-mapping-preset |
+| OpenID discovery (POST /oauth/discover, admin only) | page of the provider, "Load settings from discovery" | settings.mjs | settings-discovery-success, settings-discovery-failure, settings-refused-* |
+| Saving a provider and the settings (sudo mode) | page of the provider, Save; settings page, Apply | settings.mjs, twofa_sudo.mjs | settings-saved, settings-login-button-after-save, twofa_sudo-sudo-* |
+| Several providers: a button for each, the page to choose one in SSO-only mode, refusal at another provider, sudo mode at the provider of the account | /login, every page behind sudo mode | providers.mjs | providers-login-page, -sso-only-choose, -other-company-refused, -sudo |
 | Login button, back_url | /login | sso_login.mjs, sso_only.mjs | sso_login-login-page, sso_only-disabled-no-button |
 | Authorize redirect (state, PKCE, scope, prompt) and "not configured" | button, /oauth/sso/authorize | sso_login.mjs, sso_only.mjs | sso_login-provider-page, sso_only-not-configured, sso_only-disabled-authorize-refused |
 | Callback: token, id_token RS256/JWKS, userinfo | provider redirect to /oauth/callback | sso_login.mjs | sso_login-new-user-back-url, sso_login-bad-signature-refused |
@@ -231,8 +235,9 @@ work list.
 Actions the person doing the upgrade must take, or know about, for this plugin:
 
 - The login entry point moved from /oauth/authorize to /oauth/sso/authorize (core OAuth2 provider owns the old path). The IdP redirect URI /oauth/callback is unchanged; update bookmarks and docs.
-- Run the plugin migration (`rake redmine:plugins:migrate`): it adds the table `sso_identities`.
-- Open the plugin settings after the update. When something keeps SSO logins from working (no
+- Run the plugin migration (`rake redmine:plugins:migrate`): it adds the tables `sso_identities` and `sso_providers`, and turns the settings
+  into the first provider. Without settings there is no provider.
+- Open Administration > BlessThis SSO after the update. When something keeps SSO logins from working (no
   expected issuer, an address without https), the page lists it at the top. See README "After an
   update from an earlier version".
 - An existing account is linked to the identity at the provider at its first SSO login; the log

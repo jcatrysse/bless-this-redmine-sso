@@ -29,7 +29,7 @@ RSpec.describe 'Confirming sudo mode at the provider', type: :request do
 
   before do
     allow(Redmine::SudoMode).to receive(:enabled?).and_return(sudo_mode)
-    Setting.plugin_bless_this_redmine_sso = settings
+    configure_sso(settings)
     SsoIdentity.link(user, issuer: issuer, subject: 'sub-1')
     post '/login', params: { username: user.login, password: password }
     # The sudo window that the login opened passes.
@@ -139,14 +139,14 @@ RSpec.describe 'Confirming sudo mode at the provider', type: :request do
     end
 
     it 'is not there for an identity of another issuer' do
-      Setting.plugin_bless_this_redmine_sso = settings.merge('oauth_expected_issuer' => 'https://other.example.com')
+      configure_sso(settings.merge('oauth_expected_issuer' => 'https://other.example.com'))
       change_account
       expect(response.body).not_to include('sso-sudo')
     end
 
     it 'is not there when the plugin is off or not configured' do
       [{ 'oauth_enabled' => '0' }, { 'oauth_token_url' => '' }].each do |change|
-        Setting.plugin_bless_this_redmine_sso = settings.merge(change)
+        configure_sso(settings.merge(change))
         change_account
         expect(sudo_form?).to be(true)
         expect(response.body).not_to include('sso-sudo')
@@ -256,7 +256,7 @@ RSpec.describe 'Confirming sudo mode at the provider', type: :request do
   end
 
   it 'works without PKCE' do
-    Setting.plugin_bless_this_redmine_sso = settings.merge('oauth_pkce' => '0')
+    configure_sso(settings.merge('oauth_pkce' => '0'))
     change_account
     press_button
     expect(@request_to_provider.keys.grep(/code_challenge/)).to be_empty
@@ -390,7 +390,7 @@ RSpec.describe 'Confirming sudo mode at the provider', type: :request do
   end
 
   it 'takes the tolerance from the settings' do
-    Setting.plugin_bless_this_redmine_sso = settings.merge('oauth_sudo_max_age' => '10')
+    configure_sso(settings.merge('oauth_sudo_max_age' => '10'))
     change_account
     press_button
     come_back(claims: { 'auth_time' => Time.now.to_i - 590 })
@@ -399,7 +399,8 @@ RSpec.describe 'Confirming sudo mode at the provider', type: :request do
 
   it 'uses 5 minutes when the tolerance is not usable' do
     expect([nil, '', '0', '-3', '61', 'x', '1', '60'].map do |value|
-      BlessThisRedmineSso::SudoConfirmation.max_age('oauth_sudo_max_age' => value)
+      Setting.plugin_bless_this_redmine_sso = { 'oauth_sudo_max_age' => value }.compact
+      BlessThisRedmineSso::SudoConfirmation.max_age
     end).to eq([5, 5, 5, 5, 5, 5, 1, 60])
   end
 

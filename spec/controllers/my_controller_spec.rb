@@ -18,7 +18,7 @@ if defined?(MyController) && defined?(Setting)
 
     before do
       Redmine::SudoMode.disable!
-      Setting.plugin_bless_this_redmine_sso = { 'oauth_enabled' => '1' }
+      configure_sso('oauth_enabled' => '1')
       session[:user_id] = user.id
       session[:tk] = user.generate_session_token
     end

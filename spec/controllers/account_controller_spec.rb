@@ -9,10 +9,10 @@ if defined?(AccountController) && defined?(Setting)
 
       context 'when OAuth is enabled and logout URL is configured' do
         before do
-          Setting.plugin_bless_this_redmine_sso = {
+          configure_sso(
             'oauth_enabled' => '1',
             'oauth_logout_url' => logout_url
-          }
+          )
         end
 
         context 'without oauth session flag' do
@@ -65,10 +65,10 @@ if defined?(AccountController) && defined?(Setting)
 
       context 'when OAuth is disabled' do
         before do
-          Setting.plugin_bless_this_redmine_sso = {
+          configure_sso(
             'oauth_enabled' => '0',
             'oauth_logout_url' => logout_url
-          }
+          )
         end
 
         it 'does not redirect to the SSO logout URL' do
@@ -91,7 +91,7 @@ if defined?(AccountController) && defined?(Setting)
       end
 
       before do
-        Setting.plugin_bless_this_redmine_sso = { 'oauth_enabled' => '1' }
+        configure_sso('oauth_enabled' => '1')
         allow(Setting).to receive(:lost_password?).and_return(true)
       end
 
@@ -116,10 +116,10 @@ if defined?(AccountController) && defined?(Setting)
 
     describe 'GET #login' do
       before do
-        Setting.plugin_bless_this_redmine_sso = {
+        configure_sso(
           'oauth_enabled' => '1',
           'oauth_sso_only' => '1'
-        }
+        )
       end
 
       context 'after a refused SSO login' do

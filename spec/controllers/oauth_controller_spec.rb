@@ -16,7 +16,7 @@ if defined?(OauthController) && defined?(Setting)
     describe 'GET #authorize' do
       context 'when OAuth is disabled' do
         before do
-          Setting.plugin_bless_this_redmine_sso = { 'oauth_enabled' => '0' }
+          configure_sso('oauth_enabled' => '0')
         end
 
         it 'redirects to signin when OAuth is not configured' do
@@ -27,7 +27,7 @@ if defined?(OauthController) && defined?(Setting)
 
       context 'when OAuth is enabled' do
         before do
-          Setting.plugin_bless_this_redmine_sso = {
+          configure_sso(
             'oauth_enabled' => '1',
             'oauth_authorize_url' => 'https://example.com/authorize',
             'oauth_expected_issuer' => 'https://issuer.example',
@@ -38,7 +38,7 @@ if defined?(OauthController) && defined?(Setting)
             'oauth_token_url' => 'https://example.com/token',
             'oauth_userinfo_url' => 'https://example.com/userinfo',
             'oauth_pkce' => '0'
-          }
+          )
         end
 
         it 'redirects to the provider without PKCE params' do
@@ -70,7 +70,7 @@ if defined?(OauthController) && defined?(Setting)
 
       context 'when PKCE is enabled' do
         before do
-          Setting.plugin_bless_this_redmine_sso = {
+          configure_sso(
             'oauth_enabled' => '1',
             'oauth_authorize_url' => 'https://example.com/authorize',
             'oauth_expected_issuer' => 'https://issuer.example',
@@ -81,7 +81,7 @@ if defined?(OauthController) && defined?(Setting)
             'oauth_token_url' => 'https://example.com/token',
             'oauth_userinfo_url' => 'https://example.com/userinfo',
             'oauth_pkce' => '1'
-          }
+          )
         end
 
         it 'stores verifier and includes PKCE params' do
@@ -94,7 +94,7 @@ if defined?(OauthController) && defined?(Setting)
 
       context 'when OAuth is misconfigured' do
         before do
-          Setting.plugin_bless_this_redmine_sso = {
+          configure_sso(
             'oauth_enabled' => '1',
             'oauth_authorize_url' => 'https://example.com/authorize',
             'oauth_expected_issuer' => 'https://issuer.example',
@@ -104,7 +104,7 @@ if defined?(OauthController) && defined?(Setting)
             'oauth_client_secret' => 'secret',
             'oauth_token_url' => 'https://example.com/token'
             # intentionally missing oauth_userinfo_url
-          }
+          )
         end
 
         it 'redirects to signin when required settings are missing' do
@@ -117,7 +117,7 @@ if defined?(OauthController) && defined?(Setting)
 
     describe 'GET #callback' do
       before do
-        Setting.plugin_bless_this_redmine_sso = { 'oauth_enabled' => '1' }
+        configure_sso('oauth_enabled' => '1')
       end
 
       it 'redirects to the stored back_url even when the session is reset' do
@@ -381,12 +381,12 @@ if defined?(OauthController) && defined?(Setting)
 
     describe '#exchange_code_for_token timeouts' do
       it 'returns nil and logs error on open timeout' do
-        Setting.plugin_bless_this_redmine_sso = {
+        configure_sso(
           'oauth_client_id' => 'cid',
           'oauth_client_secret' => 'secret',
           'oauth_token_url' => 'https://example.com/token',
           'oauth_redirect_uri' => 'http://test.host/oauth/callback'
-        }
+        )
 
         http = instance_double(Net::HTTP)
         allow(Net::HTTP).to receive(:new).and_return(http)
@@ -409,12 +409,12 @@ if defined?(OauthController) && defined?(Setting)
       end
 
       it 'returns nil and logs error on read timeout' do
-        Setting.plugin_bless_this_redmine_sso = {
+        configure_sso(
           'oauth_client_id' => 'cid',
           'oauth_client_secret' => 'secret',
           'oauth_token_url' => 'https://example.com/token',
           'oauth_redirect_uri' => 'http://test.host/oauth/callback'
-        }
+        )
 
         http = instance_double(Net::HTTP)
         allow(Net::HTTP).to receive(:new).and_return(http)
@@ -453,32 +453,33 @@ if defined?(OauthController) && defined?(Setting)
       end
 
       it 'omits code_verifier when PKCE disabled' do
-        Setting.plugin_bless_this_redmine_sso = {
+        configure_sso(
           'oauth_token_url' => 'https://example.com/token',
           'oauth_client_id' => 'cid',
           'oauth_client_secret' => 'secret',
           'oauth_redirect_uri' => 'http://test.host/oauth/callback',
           'oauth_pkce' => '0'
-        }
+        )
         controller.send(:exchange_code_for_token, 'abc')
         expect(@form_params).not_to include('code_verifier')
       end
 
       it 'sends code_verifier when PKCE enabled' do
-        Setting.plugin_bless_this_redmine_sso = {
+        configure_sso(
           'oauth_token_url' => 'https://example.com/token',
           'oauth_client_id' => 'cid',
           'oauth_client_secret' => 'secret',
           'oauth_redirect_uri' => 'http://test.host/oauth/callback',
           'oauth_pkce' => '1'
-        }
+        )
         session[:oauth_code_verifier] = 'verifier'
         controller.send(:exchange_code_for_token, 'abc')
         expect(@form_params).to include('code_verifier' => 'verifier')
       end
 
       it 'sends the client secret from configuration.yml when it is there' do
-        Setting.plugin_bless_this_redmine_sso = { 'oauth_token_url' => 'https://example.com/token', 'oauth_client_secret' => 'secret' }
+        configure_sso('oauth_token_url' => 'https://example.com/token', 'oauth_client_secret' => 'secret')
+        allow(@sso_provider).to receive(:id).and_return(1)
         Redmine::Configuration.with('bless_this_sso_client_secret' => 'from-file') do
           controller.send(:exchange_code_for_token, 'abc')
         end
@@ -486,12 +487,12 @@ if defined?(OauthController) && defined?(Setting)
       end
 
       it 'stores the id_token in the session when provided' do
-        Setting.plugin_bless_this_redmine_sso = {
+        configure_sso(
           'oauth_token_url' => 'https://example.com/token',
           'oauth_client_id' => 'cid',
           'oauth_client_secret' => 'secret',
           'oauth_redirect_uri' => 'http://test.host/oauth/callback'
-        }
+        )
         allow(@http).to receive(:request).and_return(double(code: '200', body: '{"id_token":"jwt-token"}'))
 
         result = controller.send(:exchange_code_for_token, 'abc')
@@ -501,12 +502,12 @@ if defined?(OauthController) && defined?(Setting)
       end
 
       it 'logs an error and returns nil when the response is unsuccessful' do
-        Setting.plugin_bless_this_redmine_sso = {
+        configure_sso(
           'oauth_token_url' => 'https://example.com/token',
           'oauth_client_id' => 'cid',
           'oauth_client_secret' => 'secret',
           'oauth_redirect_uri' => 'http://test.host/oauth/callback'
-        }
+        )
         allow(@http).to receive(:request).and_return(double(code: '500', body: 'boom'))
         session[:oauth_id_token] = 'stale-token'
 
@@ -521,12 +522,12 @@ if defined?(OauthController) && defined?(Setting)
       end
 
       it 'logs an error and returns nil when parsing the response fails' do
-        Setting.plugin_bless_this_redmine_sso = {
+        configure_sso(
           'oauth_token_url' => 'https://example.com/token',
           'oauth_client_id' => 'cid',
           'oauth_client_secret' => 'secret',
           'oauth_redirect_uri' => 'http://test.host/oauth/callback'
-        }
+        )
         allow(@http).to receive(:request).and_return(double(code: '200', body: '{'))
 
         logger = double('logger', error: nil)
@@ -545,9 +546,9 @@ if defined?(OauthController) && defined?(Setting)
       let(:request) { instance_double(Net::HTTP::Get) }
 
       before do
-        Setting.plugin_bless_this_redmine_sso = {
+        configure_sso(
           'oauth_userinfo_url' => 'https://example.com/userinfo'
-        }
+        )
 
         allow(Net::HTTP).to receive(:new).and_return(http)
         allow(Net::HTTP::Get).to receive(:new).and_return(request)
@@ -618,7 +619,7 @@ if defined?(OauthController) && defined?(Setting)
       let(:logger) { double('logger', info: nil, error: nil) }
 
       before do
-        Setting.plugin_bless_this_redmine_sso = {
+        configure_sso(
           'oauth_enabled' => '1',
           'oauth_authorize_url' => authorize_url,
           'oauth_client_id' => client_id,
@@ -630,7 +631,7 @@ if defined?(OauthController) && defined?(Setting)
           'oauth_pkce' => '1',
           'oauth_expected_issuer' => issuer,
           'oauth_expected_client_id' => client_id
-        }
+        )
 
         allow(Rails).to receive(:logger).and_return(logger)
       end
@@ -808,7 +809,7 @@ if defined?(OauthController) && defined?(Setting)
       end
 
       before do
-        Setting.plugin_bless_this_redmine_sso = plugin_settings
+        configure_sso(plugin_settings)
         session[:oauth_nonce] = 'nonce-1'
       end
 
@@ -920,14 +921,14 @@ if defined?(OauthController) && defined?(Setting)
         end
 
         cf = UserCustomField.create!(name: "Department #{SecureRandom.hex(4)}", field_format: 'string')
-        Setting.plugin_bless_this_redmine_sso = {
+        configure_sso(
           'oauth_login_field' => 'login',
           'oauth_email_field' => 'email',
           'oauth_firstname_field' => 'first_name',
           'oauth_lastname_field' => 'last_name',
           "oauth_custom_field_#{cf.id}" => 'dept',
           'oauth_auto_create' => '1'
-        }
+        )
 
         login = "jdoe_cf_#{SecureRandom.hex(4)}"
         email = "#{login}@example.com"
@@ -956,11 +957,11 @@ if defined?(OauthController) && defined?(Setting)
         user.custom_field_values = { cf.id => 'IT', other.id => '555' }
         user.save!
 
-        Setting.plugin_bless_this_redmine_sso = {
+        configure_sso(
           'oauth_login_field' => 'login',
           "oauth_custom_field_#{cf.id}" => 'dept',
           'oauth_update_existing' => '1'
-        }
+        )
 
         result = controller.send(:find_or_create_user, { 'login' => login, 'dept' => 'Survey' }, claims)
 
@@ -989,11 +990,11 @@ if defined?(OauthController) && defined?(Setting)
         user.mail = login
         user.save!
 
-        Setting.plugin_bless_this_redmine_sso = {
+        configure_sso(
           'oauth_login_field' => 'login',
           'oauth_firstname_field' => '',
           'oauth_lastname_field' => ''
-        }
+        )
 
         user_info = { 'login' => login.upcase }
         result = controller.send(:find_or_create_user, user_info, claims)
@@ -1018,10 +1019,10 @@ if defined?(OauthController) && defined?(Setting)
         user.mail = login
         user.save!
 
-        Setting.plugin_bless_this_redmine_sso = {
+        configure_sso(
           'oauth_login_field' => 'login',
           'oauth_case_insensitive_login' => '0'
-        }
+        )
 
         user_info = { 'login' => login.upcase }
         result = controller.send(:find_or_create_user, user_info, claims)
@@ -1046,12 +1047,12 @@ if defined?(OauthController) && defined?(Setting)
         user.mail = login
         user.save!
 
-        Setting.plugin_bless_this_redmine_sso = {
+        configure_sso(
           'oauth_login_field' => 'login',
           'oauth_firstname_field' => 'firstname',
           'oauth_update_existing' => '1',
           'oauth_case_insensitive_login' => '1'
-        }
+        )
 
         user_info = { 'login' => login.upcase, 'firstname' => 'New' }
         result = controller.send(:find_or_create_user, user_info, claims)
@@ -1076,12 +1077,12 @@ if defined?(OauthController) && defined?(Setting)
         existing.mail = email
         existing.save!
 
-        Setting.plugin_bless_this_redmine_sso = {
+        configure_sso(
           'oauth_login_field' => 'login',
           'oauth_email_field' => 'email',
           'oauth_firstname_field' => '',
           'oauth_lastname_field' => ''
-        }
+        )
 
         user_info = { 'login' => "new_#{SecureRandom.hex(4)}", 'email' => email }
         user = controller.send(:find_or_create_user, user_info, claims)
@@ -1102,11 +1103,11 @@ if defined?(OauthController) && defined?(Setting)
         existing.mail = email
         existing.save!
 
-        Setting.plugin_bless_this_redmine_sso = {
+        configure_sso(
           'oauth_login_field' => 'login',
           'oauth_email_field' => 'email',
           'oauth_match_by_email' => '1'
-        }
+        )
 
         user_info = { 'login' => "new_#{SecureRandom.hex(4)}", 'email' => email, 'email_verified' => true }
         user = controller.send(:find_or_create_user, user_info, claims)
@@ -1128,12 +1129,12 @@ if defined?(OauthController) && defined?(Setting)
         user.mail = "#{login}@example.com"
         user.save!
 
-        Setting.plugin_bless_this_redmine_sso = {
+        configure_sso(
           'oauth_login_field' => 'login',
           'oauth_firstname_field' => 'first_name',
           'oauth_lastname_field' => 'last_name',
           'oauth_update_existing' => '1'
-        }
+        )
 
         errors = double('errors', any?: true, full_messages: ['save failed'])
         allow(User).to receive(:find_by).and_call_original
@@ -1154,11 +1155,11 @@ if defined?(OauthController) && defined?(Setting)
           skip 'User or EmailAddress not available'
         end
 
-        Setting.plugin_bless_this_redmine_sso = {
+        configure_sso(
           'oauth_login_field' => 'login',
           'oauth_email_field' => 'email',
           'oauth_auto_create' => '1'
-        }
+        )
 
         user_info = { 'login' => 'jdoe_build', 'email' => 'jdoe_build@example.com' }
         user = controller.send(:find_or_create_user, user_info, claims)
@@ -1173,11 +1174,11 @@ if defined?(OauthController) && defined?(Setting)
           skip 'User or EmailAddress not available'
         end
 
-        Setting.plugin_bless_this_redmine_sso = {
+        configure_sso(
           'oauth_login_field' => 'login',
           'oauth_email_field' => 'email',
           'oauth_update_existing' => '1'
-        }
+        )
 
         login = "jdoe_update_#{SecureRandom.hex(4)}"
         old_email = "old_#{SecureRandom.hex(4)}@example.com"
@@ -1221,13 +1222,13 @@ if defined?(OauthController) && defined?(Setting)
           password_confirmation: 'Passw0rd!'
         )
 
-        Setting.plugin_bless_this_redmine_sso = {
+        configure_sso(
           'oauth_login_field' => 'login',
           'oauth_email_field' => 'email',
           'oauth_firstname_field' => '',
           'oauth_lastname_field' => '',
           'oauth_update_existing' => '1'
-        }
+        )
 
         user_info = { 'login' => login, 'email' => mixed_email.downcase }
         result = controller.send(:find_or_create_user, user_info, claims)

@@ -1,6 +1,6 @@
 # smoke
 
-Run 2026-10-07T15:59:15.446Z against http://127.0.0.1:3000.
+Run 2026-12-29T09:36:01.562Z against http://127.0.0.1:3300.
 
 | screenshot | user | URL | shows |
 |---|---|---|---|
@@ -15,5 +15,12 @@ Run 2026-10-07T15:59:15.446Z against http://127.0.0.1:3000.
 | ![](smoke-09.png) | admin | `/admin` | /admin (HTTP 200) |
 | ![](smoke-10.png) | admin | `/admin/plugins` | /admin/plugins (HTTP 200) |
 | ![](smoke-11.png) | admin | `/settings/plugin/bless_this_redmine_sso` | /settings/plugin/bless_this_redmine_sso (HTTP 200) |
-| ![](smoke-12.png) | admin | `/` | /oauth/sso/authorize (HTTP 200) |
+| ![](smoke-12.png) | admin | `chrome-error://chromewebdata/` | /oauth/sso/authorize (HTTP 0) |
 | ![](smoke-13.png) | admin | `/` | /oauth/callback (HTTP 200) |
+| ![](smoke-14.png) | admin | `/sso_providers` | /sso_providers (HTTP 200) |
+| ![](smoke-15.png) | admin | `/sso_providers/new` | /sso_providers/new (HTTP 200) |
+| ![](smoke-16.png) | admin | `/sso_providers/1/edit` | /sso_providers/1/edit (HTTP 404) |
+
+## Problems
+
+- /oauth/sso/authorize: HTTP 0

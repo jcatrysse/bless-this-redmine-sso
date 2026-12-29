@@ -20,8 +20,7 @@ module BlessThisRedmineSso
       end
 
       def bless_this_sso_user?
-        settings = Setting.plugin_bless_this_redmine_sso || {}
-        return false unless %w[1 true].include?(settings['oauth_enabled'].to_s.downcase)
+        return false unless BlessThisRedmineSso::Connection.enabled?
 
         preference.present? && preference[SSO_USER_PREF].to_s == '1'
       end

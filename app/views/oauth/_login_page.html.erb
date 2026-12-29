@@ -1,0 +1,16 @@
+<%# In SSO-only mode the choice of a provider has a page of its own. %>
+<% providers = BlessThisRedmineSso::Connection.sso_only? ? [] : SsoProvider.available.to_a %>
+<% if providers.any? %>
+  <div id="oauth-login">
+    <%= render partial: 'oauth/login_buttons', locals: { providers: providers } %>
+  </div>
+<% end %>
+<% with_logout = providers.select { |provider| provider.logout_url.present? } %>
+<% if with_logout.any? %>
+  <ul id="oauth-logout-links" style="display: none;">
+    <% with_logout.each do |provider| %>
+      <li><%= render partial: 'oauth/logout_link', locals: { provider: provider, many: providers.many? } %></li>
+    <% end %>
+  </ul>
+  <%= javascript_tag "$('#oauth-logout-links li').appendTo('#top-menu #account ul');" %>
+<% end %>

@@ -17,8 +17,6 @@ class OauthController < ApplicationController
   
   def authorize
     # Redirect to OAuth authorization endpoint
-    settings = Setting.plugin_bless_this_redmine_sso
-
     session.delete(:oauth_back_url)
     if (back_url = params[:back_url]).present?
       if (validated_back_url = validate_back_url(back_url))
@@ -26,7 +24,15 @@ class OauthController < ApplicationController
       end
     end
 
-    unless oauth_configured?
+    providers = SsoProvider.available
+    if params[:provider].blank? && providers.many?
+      # The login page has a button for each.
+      redirect_to signin_path(back_url: session[:oauth_back_url])
+      return
+    end
+
+    @provider = params[:provider].present? ? providers.find_by(id: params[:provider].to_s) : providers.first
+    unless @provider&.usable?
       flash[:error] = l(:flash_oauth_not_configured, scope: :bless_this_redmine_sso)
       redirect_to signin_path
       return
@@ -35,26 +41,27 @@ class OauthController < ApplicationController
     # Generate state parameter for security
     state = SecureRandom.hex(16)
     session[:oauth_state] = state
+    session[:oauth_provider_id] = @provider.id
     nonce = SecureRandom.hex(16)
     session[:oauth_nonce] = nonce
 
-    code_verifier = new_code_verifier(settings)
+    code_verifier = new_code_verifier
     session[:oauth_code_verifier] = code_verifier if code_verifier
 
-    redirect_to provider_url(settings, state: state, nonce: nonce, code_verifier: code_verifier)
+    redirect_to provider_url(state: state, nonce: nonce, code_verifier: code_verifier)
   end
 
   # From the sudo form: sends the user to the provider to sign in again.
   def sudo
-    settings = Setting.plugin_bless_this_redmine_sso
-    return render_403 unless BlessThisRedmineSso::SudoConfirmation.offered_to?(User.current)
+    @provider = BlessThisRedmineSso::SudoConfirmation.provider_for(User.current)
+    return render_403 unless @provider
 
     session.delete(:oauth_sudo)
     # Nothing reads the last id_token, and it can fill half a cookie.
     session.delete(:oauth_id_token)
-    check = { state: SecureRandom.hex(16), nonce: SecureRandom.hex(16), code_verifier: new_code_verifier(settings) }
+    check = { state: SecureRandom.hex(16), nonce: SecureRandom.hex(16), code_verifier: new_code_verifier, provider_id: @provider.id }
     BlessThisRedmineSso::SudoConfirmation.start(session, params[:sudo_action], User.current, check)
-    redirect_to provider_url(settings, **check, prompt: 'login', max_age: 0)
+    redirect_to provider_url(**check.except(:provider_id), prompt: 'login', max_age: 0)
   rescue BlessThisRedmineSso::SudoConfirmation::Refused => e
     render_error message: e.message, status: 422
   end
@@ -80,11 +87,10 @@ class OauthController < ApplicationController
   
   def callback
     # Handle callback from OAuth provider
-    settings = Setting.plugin_bless_this_redmine_sso
     code = params[:code]
     state = params[:state]
 
-    return confirm_sudo(settings) if state.present? && state == session[:oauth_sudo]&.dig('state')
+    return confirm_sudo if state.present? && state == session[:oauth_sudo]&.dig('state')
 
     # Verify state parameter
     unless state.present? && state == session[:oauth_state]
@@ -94,7 +100,14 @@ class OauthController < ApplicationController
     end
     
     session.delete(:oauth_state)
-    
+
+    @provider = SsoProvider.available.find_by(id: session.delete(:oauth_provider_id))
+    unless @provider
+      flash[:error] = l(:flash_oauth_not_configured, scope: :bless_this_redmine_sso)
+      redirect_to signin_path
+      return
+    end
+
     if code.present?
       begin
         # Exchange code for access token
@@ -129,7 +142,7 @@ class OauthController < ApplicationController
               redirect_to signin_path
             elsif user == :login_field_missing
               flash[:error] = l(:flash_login_field_missing, scope: :bless_this_redmine_sso,
-                                fields: ERB::Util.h(BlessThisRedmineSso::Connection.login_field(settings)))
+                                fields: ERB::Util.h(BlessThisRedmineSso::Connection.login_field(@provider)))
               redirect_to signin_path
             elsif user&.errors&.any?
               flash[:error] = ERB::Util.h(user.errors.full_messages.join(', '))
@@ -137,8 +150,7 @@ class OauthController < ApplicationController
             elsif user&.active?
               back_url = session.delete(:oauth_back_url)
               redirect_target = back_url && validate_back_url(back_url)
-              bypass_twofa = %w[1 true].include?(settings['oauth_bypass_twofa'].to_s.downcase)
-              if ask_twofa?(settings, user)
+              if ask_twofa?(user)
                 start_twofa_confirmation(user, redirect_target)
                 return
               end
@@ -153,7 +165,7 @@ class OauthController < ApplicationController
               # password management for this account from now on.
               user.mark_as_bless_this_sso_user! if user.is_a?(User)
               session[:oauth_logged_in] = true
-              session.delete(:must_activate_twofa) if bypass_twofa
+              session.delete(:must_activate_twofa) if @provider.bypass_twofa?
               Rails.logger.info "Successful OAuth authentication for '#{user.login}' from #{request.remote_ip}"
               redirect_to(redirect_target || my_page_path)
             else
@@ -186,15 +198,15 @@ class OauthController < ApplicationController
   private
 
   # nil when PKCE is off.
-  def new_code_verifier(settings)
-    SecureRandom.urlsafe_base64(32) if %w[1 true].include?(settings['oauth_pkce'].to_s.downcase)
+  def new_code_verifier
+    SecureRandom.urlsafe_base64(32) if @provider.pkce?
   end
 
-  def provider_url(settings, state:, nonce:, code_verifier:, **extra)
+  def provider_url(state:, nonce:, code_verifier:, **extra)
     params = {
-      client_id: settings['oauth_client_id'],
-      redirect_uri: settings['oauth_redirect_uri'].presence || "#{request.base_url}/oauth/callback",
-      scope: settings['oauth_scope'],
+      client_id: @provider.client_id,
+      redirect_uri: @provider.redirect_uri.presence || "#{request.base_url}/oauth/callback",
+      scope: @provider.scope,
       response_type: 'code',
       state: state,
       nonce: nonce
@@ -205,19 +217,20 @@ class OauthController < ApplicationController
       params[:code_challenge_method] = 'S256'
     end
 
-    "#{settings['oauth_authorize_url']}?#{URI.encode_www_form(params)}"
+    "#{@provider.authorize_url}?#{URI.encode_www_form(params)}"
   end
 
   # Back from the provider for the sudo form. Starts sudo mode, as core does
   # after the right password, and changes nothing else.
-  def confirm_sudo(settings)
+  def confirm_sudo
     pending = session.delete(:oauth_sudo)
-    return render_403 unless BlessThisRedmineSso::SudoConfirmation.offered_to?(User.current)
+    @provider = BlessThisRedmineSso::SudoConfirmation.provider_for(User.current)
+    return render_403 unless @provider && @provider.id == pending['provider_id']
 
     action = BlessThisRedmineSso::SudoConfirmation.from_session(pending['action'], User.current)
     no_store
     begin
-      check_sudo_sign_in(settings, pending)
+      check_sudo_sign_in(pending)
       update_sudo_timestamp!
       Rails.logger.info "Sudo mode confirmed at the provider by '#{User.current.login}' from #{request.remote_ip}"
       render 'oauth/sudo_continue', locals: { sudo_action: action, confirmed: true }
@@ -230,7 +243,7 @@ class OauthController < ApplicationController
     render_error message: e.message, status: 422
   end
 
-  def check_sudo_sign_in(settings, pending)
+  def check_sudo_sign_in(pending)
     if params[:code].blank?
       error = params[:error].presence || l(:flash_unknown_error, scope: :bless_this_redmine_sso)
       raise BlessThisRedmineSso::SudoConfirmation::Refused, l(:flash_oauth_failed, scope: :bless_this_redmine_sso, error: error)
@@ -241,7 +254,7 @@ class OauthController < ApplicationController
     tokens = exchange_code_for_token(params[:code])
     raise BlessThisRedmineSso::SudoConfirmation::Refused, l(:flash_exchange_code_failed, scope: :bless_this_redmine_sso) unless tokens
 
-    BlessThisRedmineSso::SudoConfirmation.check!(verify_id_token(tokens['id_token']), User.current, settings)
+    BlessThisRedmineSso::SudoConfirmation.check!(verify_id_token(tokens['id_token']), User.current, @provider)
   ensure
     session.delete(:oauth_nonce)
     session.delete(:oauth_id_token)
@@ -253,8 +266,8 @@ class OauthController < ApplicationController
     flash[:oauth_refused] = true if flash[:error].present?
   end
 
-  def ask_twofa?(settings, user)
-    user.twofa_active? && !%w[1 true].include?(settings['oauth_bypass_twofa'].to_s.downcase)
+  def ask_twofa?(user)
+    user.twofa_active? && !@provider.bypass_twofa?
   end
 
   # Hands over to core's second step (AccountController#twofa), which asks for
@@ -271,13 +284,6 @@ class OauthController < ApplicationController
     redirect_to account_twofa_confirm_path
   end
 
-  def oauth_configured?
-    settings = Setting.plugin_bless_this_redmine_sso
-    return false unless %w[1 true].include?(settings['oauth_enabled'].to_s.downcase)
-
-    BlessThisRedmineSso::Connection.problems(settings).empty?
-  end
-
   def secure_uri(url)
     raise InsecureUrlError, "#{url} is not an https:// address" unless BlessThisRedmineSso::Discovery.secure_url?(url)
 
@@ -289,24 +295,22 @@ class OauthController < ApplicationController
     require 'uri'
     require 'json'
 
-    settings = Setting.plugin_bless_this_redmine_sso
-    uri = secure_uri(settings['oauth_token_url'])
+    uri = secure_uri(@provider.token_url)
 
-    redirect_uri = settings['oauth_redirect_uri'].presence || "#{request.base_url}/oauth/callback"
+    redirect_uri = @provider.redirect_uri.presence || "#{request.base_url}/oauth/callback"
 
     session.delete(:oauth_id_token)
 
     params = {
       'grant_type' => 'authorization_code',
-      'client_id' => settings['oauth_client_id'],
-      'client_secret' => BlessThisRedmineSso::Connection.client_secret(settings),
+      'client_id' => @provider.client_id,
+      'client_secret' => BlessThisRedmineSso::Connection.client_secret(@provider),
       'code' => code,
       'redirect_uri' => redirect_uri
     }
 
-    pkce_enabled = %w[1 true].include?(settings['oauth_pkce'].to_s.downcase)
     code_verifier = session.delete(:oauth_code_verifier)
-    params['code_verifier'] = code_verifier if pkce_enabled && code_verifier
+    params['code_verifier'] = code_verifier if @provider.pkce? && code_verifier
 
     http = Net::HTTP.new(uri.host, uri.port)
     http.use_ssl = (uri.scheme == 'https')
@@ -337,16 +341,14 @@ class OauthController < ApplicationController
   end
 
   def verify_id_token(id_token)
-    settings = Setting.plugin_bless_this_redmine_sso
-
     raise IdTokenValidationError, l(:error_id_token_missing, scope: :bless_this_redmine_sso) if id_token.blank?
 
-    expected_issuer = settings['oauth_expected_issuer']
+    expected_issuer = @provider.expected_issuer
     unless BlessThisRedmineSso::Connection.valid_issuer?(expected_issuer)
       raise IdTokenValidationError, l(:error_id_token_invalid_issuer, scope: :bless_this_redmine_sso)
     end
 
-    expected_audience = settings['oauth_expected_client_id'].presence || settings['oauth_client_id'].presence
+    expected_audience = @provider.expected_client_id.presence || @provider.client_id.presence
 
     begin
       header = JWT.decode(id_token, nil, false).last || {}
@@ -369,18 +371,18 @@ class OauthController < ApplicationController
     case algorithm
     when 'HS256', 'HS384', 'HS512'
       # A provider that publishes keys signs with those, not with the secret.
-      if settings['oauth_jwks_url'].present?
+      if @provider.jwks_url.present?
         raise IdTokenValidationError, l(:error_id_token_unsupported_algorithm, scope: :bless_this_redmine_sso, algorithm: algorithm)
       end
 
-      secret = BlessThisRedmineSso::Connection.client_secret(settings)
+      secret = BlessThisRedmineSso::Connection.client_secret(@provider)
       if secret.blank?
         raise IdTokenValidationError, l(:error_id_token_missing_secret, scope: :bless_this_redmine_sso)
       end
       payload, = JWT.decode(id_token, secret, true, options.merge(algorithm: algorithm))
       check_claims(payload)
     when 'RS256'
-      jwks_url = settings['oauth_jwks_url'].to_s
+      jwks_url = @provider.jwks_url.to_s
       if jwks_url.blank?
         raise IdTokenValidationError, l(:error_id_token_missing_jwks_url, scope: :bless_this_redmine_sso)
       end
@@ -498,8 +500,7 @@ class OauthController < ApplicationController
     require 'uri'
     require 'json'
 
-    settings = Setting.plugin_bless_this_redmine_sso
-    uri = secure_uri(settings['oauth_userinfo_url'])
+    uri = secure_uri(@provider.userinfo_url)
     
     http = Net::HTTP.new(uri.host, uri.port)
     http.use_ssl = (uri.scheme == 'https')
@@ -529,17 +530,15 @@ class OauthController < ApplicationController
 
   def find_or_create_user(user_info, claims)
     # Extract user data from OAuth response using configurable mappings
-    settings = Setting.plugin_bless_this_redmine_sso
-
-    login_keys = BlessThisRedmineSso::Connection.login_keys(settings)
-    email_keys = settings['oauth_email_field'].to_s.split(',').map(&:strip)
-    firstname_keys = settings['oauth_firstname_field'].to_s.split(',').map(&:strip)
-    lastname_keys = settings['oauth_lastname_field'].to_s.split(',').map(&:strip)
+    login_keys = BlessThisRedmineSso::Connection.login_keys(@provider)
+    email_keys = @provider.email_field.to_s.split(',').map(&:strip)
+    firstname_keys = @provider.firstname_field.to_s.split(',').map(&:strip)
+    lastname_keys = @provider.lastname_field.to_s.split(',').map(&:strip)
 
     resolved_custom_fields = {}
     if defined?(UserCustomField)
       UserCustomField.all.each do |cf|
-        key_setting = settings["oauth_custom_field_#{cf.id}"]
+        key_setting = @provider.custom_fields[cf.id.to_s]
         next if key_setting.blank?
         key_list = key_setting.to_s.split(',').map(&:strip)
         value = key_list.map { |key| user_info[key] }.find(&:present?)
@@ -551,6 +550,10 @@ class OauthController < ApplicationController
     identity = SsoIdentity.key_for(claims)
     user = SsoIdentity.user_for(identity)
     linked = user.present?
+    if linked && @provider.taken_by_other?(user)
+      Rails.logger.warn "SSO: '#{user.login}' refused, the authentication mode of the account is the one of another provider"
+      return :identity_conflict
+    end
 
     username = login_keys.map { |key| user_info[key] }.find(&:present?)
     return :login_field_missing if username.blank? && !linked
@@ -563,14 +566,13 @@ class OauthController < ApplicationController
     last_name = lastname_keys.map { |key| user_info[key] }.find(&:present?) ||
                 user_info['family_name'] || user_info['lastName'] || user_info['last_name'] || ''
 
-    user ||= match_user(settings, username, user_info)
+    user ||= match_user(username, user_info)
     return user if user == :user_not_found || (user && !user.active?)
 
     unless user
-      auto_create = %w[1 true].include?(settings['oauth_auto_create'].to_s.downcase)
-      return :user_not_found unless auto_create
+      return :user_not_found unless @provider.auto_create?
 
-      auth_source_id = settings['oauth_auth_source_id'].presence
+      auth_source_id = @provider.auth_source_id
       if auth_source_id && !AuthSource.exists?(id: auth_source_id)
         Rails.logger.warn "SSO: no account created, authentication mode #{auth_source_id} does not exist"
         return :user_not_found
@@ -606,7 +608,7 @@ class OauthController < ApplicationController
 
       if user.save
         Rails.logger.info "Created new user via OAuth: #{username}"
-        settings['oauth_default_groups'].to_s.split(',').map(&:strip).reject(&:blank?).each do |gid|
+        @provider.default_groups.to_s.split(',').map(&:strip).reject(&:blank?).each do |gid|
           begin
             group = Group.find(gid)
             user.groups << group unless user.groups.include?(group)
@@ -624,20 +626,20 @@ class OauthController < ApplicationController
       end
     else
       profile = {}
-      if %w[1 true].include?(settings['oauth_update_existing'].to_s.downcase)
+      if @provider.update_existing?
         profile = { firstname: first_name, lastname: last_name, mail: email, custom_fields: resolved_custom_fields }
       end
-      if ask_twofa?(settings, user)
+      if ask_twofa?(user)
         # Nothing changes on the account before the code is right, see
         # AccountControllerPatch#handle_active_user.
-        return :identity_conflict unless linked || user.sso_identities.where(issuer: identity[:issuer]).empty?
+        return :identity_conflict unless linked || user.sso_identities.empty?
 
         # The session is a cookie of at most 4 KB.
         if resolved_custom_fields.to_json.bytesize > 1500
           Rails.logger.warn "SSO: custom fields of '#{user.login}' not updated, too long to keep until the two-factor code"
           profile.delete(:custom_fields)
         end
-        session[:oauth_pending] = { user_id: user.id, identity: identity, profile: profile }
+        session[:oauth_pending] = { user_id: user.id, provider_id: @provider.id, identity: identity, profile: profile }
         return user
       end
       return :identity_conflict unless linked || SsoIdentity.link(user, identity)
@@ -650,19 +652,11 @@ class OauthController < ApplicationController
 
   # The account for an identity that is not linked yet; :user_not_found when
   # there is one that may not be linked.
-  def match_user(settings, username, user_info)
+  def match_user(username, user_info)
     # Find existing user by login. Optionally allow email-based association
-    # when explicitly enabled in settings.
-    match_by_email = %w[1 true].include?(settings['oauth_match_by_email'].to_s.downcase)
-
-    case_insensitive = if settings.key?('oauth_case_insensitive_login')
-                         %w[1 true yes on].include?(settings['oauth_case_insensitive_login'].to_s.downcase)
-                       else
-                         true
-                       end
-
+    # when explicitly enabled for the provider.
     username_downcase = username.to_s.downcase
-    user = if case_insensitive
+    user = if @provider.case_insensitive_login?
              # MySQL/MariaDB also ignore accents, so compare again in Ruby.
              match = User.find_by('LOWER(login) = ?', username_downcase)
              match if match && match.login.downcase == username_downcase
@@ -672,15 +666,14 @@ class OauthController < ApplicationController
              User.where(login: username).detect { |u| u.login == username }
            end
     # Only the address in the email claim is covered by email_verified.
-    if user.nil? && match_by_email && user_info['email'].present? && user_info['email_verified'].to_s == 'true'
+    if user.nil? && @provider.match_by_email? && user_info['email'].present? && user_info['email_verified'].to_s == 'true'
       match = User.find_by_mail(user_info['email'])
       user = match if match && match.mails.any? { |mail| mail.casecmp?(user_info['email']) }
     end
 
-    auth_source_id = settings['oauth_auth_source_id'].to_s
-    return user if user.nil? || auth_source_id.empty? || user.auth_source_id.to_s == auth_source_id
+    return user if user.nil? || @provider.takes?(user)
 
-    Rails.logger.warn "SSO: '#{user.login}' not linked, the account does not have the authentication mode of the settings"
+    Rails.logger.warn "SSO: '#{user.login}' not linked, it is not one of the accounts of '#{@provider.name}'"
     :user_not_found
   end
 

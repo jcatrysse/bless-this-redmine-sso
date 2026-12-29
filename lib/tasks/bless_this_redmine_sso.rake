@@ -2,15 +2,6 @@ require_relative '../bless_this_redmine_sso/discovery'
 
 namespace :redmine do
   namespace :bless_this_sso do
-    def plugin_settings
-      Setting.clear_cache
-      Setting.plugin_bless_this_redmine_sso || {}
-    end
-
-    def setting_enabled?(value)
-      %w[1 true].include?(value.to_s.downcase)
-    end
-
     def mapping_presets
       {
         'generic' => {
@@ -96,6 +87,8 @@ namespace :redmine do
     task :configure => :environment do
       puts "Configuring OAuth SSO plugin..."
 
+      provider = BlessThisRedmineSso::Tasks.provider_to_configure
+
       discovery_result = load_discovery_settings
 
       if discovery_result
@@ -109,6 +102,7 @@ namespace :redmine do
       client_secret = ENV['OAUTH_CLIENT_SECRET'] || 'redmine-client-secret-12345678'
 
       provider_name = ENV['OAUTH_PROVIDER_NAME'].presence ||
+                      (provider.name if ENV['PROVIDER'].present?) ||
                       discovery_result&.dig(:settings, 'oauth_provider_name') ||
                       'Casdoor SSO'
 
@@ -118,8 +112,6 @@ namespace :redmine do
       preset_map = mapping_presets[preset] || mapping_presets['generic']
 
       settings = {
-        'oauth_enabled' => '1',
-        'oauth_sso_only' => '0',
         'oauth_provider_name' => provider_name,
         'oauth_client_id' => client_id,
         'oauth_client_secret' => client_secret,
@@ -128,10 +120,9 @@ namespace :redmine do
         'oauth_match_by_email' => ENV['OAUTH_MATCH_BY_EMAIL'] || '0',
         'oauth_case_insensitive_login' => ENV['OAUTH_CASE_INSENSITIVE_LOGIN'] || '1',
         'oauth_bypass_twofa' => ENV['OAUTH_BYPASS_TWOFA'] || '1',
-        'oauth_sudo_max_age' => ENV['OAUTH_SUDO_MAX_AGE'] || '5',
         'oauth_pkce' => ENV['OAUTH_PKCE'] || '1',
         'oauth_default_groups' => ENV['OAUTH_DEFAULT_GROUPS'] || '',
-        'oauth_auth_source_id' => ENV['OAUTH_AUTH_SOURCE_ID'] || '',
+        'oauth_accounts' => ENV['OAUTH_AUTH_SOURCE_ID'].presence || BlessThisRedmineSso::Tasks.default_accounts(provider),
         'oauth_mapping_preset' => preset,
         'oauth_login_field' => ENV['OAUTH_LOGIN_FIELD'] || preset_map['oauth_login_field'],
         'oauth_email_field' => ENV['OAUTH_EMAIL_FIELD'] || preset_map['oauth_email_field'],
@@ -175,10 +166,16 @@ namespace :redmine do
 
       settings['oauth_provider_name'] = provider_name
 
-      Setting.plugin_bless_this_redmine_sso = settings
-      Setting.clear_cache
+      attributes = settings.transform_keys { |key| key.sub(/\Aoauth_(provider_)?/, '') }
+      BlessThisRedmineSso::Tasks.update(provider, attributes.merge('active' => true))
+      # As before, for the first provider the task also sets what is the same for all.
+      if ENV['PROVIDER'].blank?
+        BlessThisRedmineSso::Tasks.update_settings(
+          'oauth_enabled' => '1', 'oauth_sso_only' => '0', 'oauth_sudo_max_age' => ENV['OAUTH_SUDO_MAX_AGE'] || '5'
+        )
+      end
 
-      problems = BlessThisRedmineSso::Connection.problems(settings)
+      problems = provider.problems
       if problems.any?
         puts "⚠️  OAuth SSO saved, but logins are refused until this is corrected:"
         problems.each { |problem| puts "   #{problem}" }
@@ -186,66 +183,40 @@ namespace :redmine do
         puts "✓ OAuth SSO configured successfully"
       end
       puts ""
-      puts "Configuration:"
-      puts "  Provider Name: #{settings['oauth_provider_name']}"
-      puts "  Client (application) ID: #{settings['oauth_client_id']}"
-      puts "  Authorization URL: #{settings['oauth_authorize_url']}"
-      puts "  Token URL: #{settings['oauth_token_url']}"
-      puts "  User Info URL: #{settings['oauth_userinfo_url']}"
-      puts "  Scope: #{settings['oauth_scope']}"
-      puts "  Expected Issuer: #{settings['oauth_expected_issuer'].blank? ? 'None' : settings['oauth_expected_issuer']}"
-      expected_aud = settings['oauth_expected_client_id'].presence || settings['oauth_client_id']
-      puts "  Expected Client ID (aud): #{expected_aud}"
-      puts "  JWKS URL: #{settings['oauth_jwks_url'].blank? ? 'None' : settings['oauth_jwks_url']}"
-      puts "  Redirect URI: #{settings['oauth_redirect_uri'].empty? ? 'Auto-generated' : settings['oauth_redirect_uri']}"
-      puts "  Mapping Preset: #{settings['oauth_mapping_preset'] || 'custom'}"
-      puts "  Login Field(s): #{BlessThisRedmineSso::Connection.login_field(settings)}"
-      case_insensitive = if settings.key?('oauth_case_insensitive_login')
-                           setting_enabled?(settings['oauth_case_insensitive_login'])
-                         else
-                           true
-                         end
-      puts "  Case-insensitive Login Matching: #{case_insensitive ? 'Enabled' : 'Disabled'}"
-      puts "  Email Field(s): #{settings['oauth_email_field']}"
-      puts "  First Name Field(s): #{settings['oauth_firstname_field']}"
-      puts "  Last Name Field(s): #{settings['oauth_lastname_field']}"
-      puts "  Logout URL: #{settings['oauth_logout_url'].blank? ? 'None' : settings['oauth_logout_url']}"
-      puts "  Auto-create Users: #{setting_enabled?(settings['oauth_auto_create']) ? 'Enabled' : 'Disabled'}"
-      puts "  Update Existing Users: #{setting_enabled?(settings['oauth_update_existing']) ? 'Enabled' : 'Disabled'}"
-      puts "  Match Users by Email: #{setting_enabled?(settings['oauth_match_by_email']) ? 'Enabled' : 'Disabled'}"
-      puts "  Bypass Redmine MFA: #{setting_enabled?(settings['oauth_bypass_twofa']) ? 'Enabled' : 'Disabled'}"
-      puts "  Use PKCE: #{setting_enabled?(settings['oauth_pkce']) ? 'Enabled' : 'Disabled'}"
-      puts "  Default Groups: #{settings['oauth_default_groups'].blank? ? 'None' : settings['oauth_default_groups']}"
-      puts "  Only Authentication Mode: #{settings['oauth_auth_source_id'].presence || 'Any'}"
+      BlessThisRedmineSso::Tasks.print_provider(provider)
       puts ""
-      puts "OAuth SSO is now enabled. Test at: /oauth/sso/authorize"
+      if BlessThisRedmineSso::Connection.enabled?
+        puts "OAuth SSO is now enabled. Test at: /oauth/sso/authorize?provider=#{provider.id}"
+      else
+        puts "OAuth SSO is off. To enable it: rake redmine:bless_this_sso:enable"
+      end
       puts "To enable SSO-only mode: rake redmine:bless_this_sso:enable_sso_only"
     end
 
-    desc "Enable OAuth SSO"
+    desc "Enable OAuth SSO, or one provider (PROVIDER=...)"
     task :enable => :environment do
-      puts "Enabling OAuth SSO..."
-
-      current_settings = plugin_settings
-      current_settings['oauth_enabled'] = '1'
-      Setting.plugin_bless_this_redmine_sso = current_settings
-      Setting.clear_cache
-
-      puts "✓ OAuth SSO enabled"
+      provider = BlessThisRedmineSso::Tasks.provider
+      BlessThisRedmineSso::Tasks.update(provider, active: true)
+      if ENV['PROVIDER'].present?
+        puts "✓ #{provider.name} enabled"
+      else
+        BlessThisRedmineSso::Tasks.update_settings('oauth_enabled' => '1')
+        puts "✓ OAuth SSO enabled"
+      end
       Rake::Task['redmine:bless_this_sso:status'].reenable
       Rake::Task['redmine:bless_this_sso:status'].invoke
     end
 
-    desc "Disable OAuth SSO"
+    desc "Disable OAuth SSO for all providers, or one provider (PROVIDER=...)"
     task :disable => :environment do
-      puts "Disabling OAuth SSO..."
-
-      current_settings = plugin_settings
-      current_settings.delete('oauth_enabled')
-      Setting.plugin_bless_this_redmine_sso = current_settings
-      Setting.clear_cache
-
-      puts "✓ OAuth SSO disabled"
+      if ENV['PROVIDER'].present?
+        provider = BlessThisRedmineSso::Tasks.provider
+        BlessThisRedmineSso::Tasks.update(provider, active: false)
+        puts "✓ #{provider.name} disabled"
+      else
+        BlessThisRedmineSso::Tasks.update_settings('oauth_enabled' => nil)
+        puts "✓ OAuth SSO disabled"
+      end
       Rake::Task['redmine:bless_this_sso:status'].reenable
       Rake::Task['redmine:bless_this_sso:status'].invoke
     end
@@ -254,17 +225,13 @@ namespace :redmine do
     task :enable_sso_only => :environment do
       puts "Enabling SSO-only mode..."
       
-      current_settings = plugin_settings
-      
-      unless setting_enabled?(current_settings['oauth_enabled'])
+      unless BlessThisRedmineSso::Connection.enabled? && SsoProvider.available.exists?
         puts "ERROR: OAuth SSO must be configured first. Run: rake redmine:bless_this_sso:configure"
         exit 1
       end
       
-      current_settings['oauth_sso_only'] = '1'
-      Setting.plugin_bless_this_redmine_sso = current_settings
-      Setting.clear_cache
-      
+      BlessThisRedmineSso::Tasks.update_settings('oauth_sso_only' => '1')
+
       puts "✓ SSO-only mode enabled"
       puts ""
       puts "⚠️  WARNING: Username/password login is now disabled!"
@@ -280,11 +247,8 @@ namespace :redmine do
     task :disable_sso_only => :environment do
       puts "Disabling SSO-only mode..."
       
-      current_settings = plugin_settings
-      current_settings.delete('oauth_sso_only')
-      Setting.plugin_bless_this_redmine_sso = current_settings
-      Setting.clear_cache
-      
+      BlessThisRedmineSso::Tasks.update_settings('oauth_sso_only' => nil)
+
       puts "✓ SSO-only mode disabled"
       puts "✓ Username/password login re-enabled"
       puts "✓ OAuth SSO remains available as alternative login method"
@@ -294,10 +258,7 @@ namespace :redmine do
     task :enable_match_by_email => :environment do
       puts "Enabling match-by-email..."
 
-      current_settings = plugin_settings
-      current_settings['oauth_match_by_email'] = '1'
-      Setting.plugin_bless_this_redmine_sso = current_settings
-      Setting.clear_cache
+      BlessThisRedmineSso::Tasks.update(BlessThisRedmineSso::Tasks.provider, match_by_email: true)
 
       puts "✓ Match users by email enabled"
       Rake::Task['redmine:bless_this_sso:status'].reenable
@@ -308,10 +269,7 @@ namespace :redmine do
     task :disable_match_by_email => :environment do
       puts "Disabling match-by-email..."
 
-      current_settings = plugin_settings
-      current_settings.delete('oauth_match_by_email')
-      Setting.plugin_bless_this_redmine_sso = current_settings
-      Setting.clear_cache
+      BlessThisRedmineSso::Tasks.update(BlessThisRedmineSso::Tasks.provider, match_by_email: false)
 
       puts "✓ Match users by email disabled"
       Rake::Task['redmine:bless_this_sso:status'].reenable
@@ -322,10 +280,7 @@ namespace :redmine do
     task :enable_case_insensitive_login => :environment do
       puts "Enabling case-insensitive login matching..."
 
-      current_settings = plugin_settings
-      current_settings['oauth_case_insensitive_login'] = '1'
-      Setting.plugin_bless_this_redmine_sso = current_settings
-      Setting.clear_cache
+      BlessThisRedmineSso::Tasks.update(BlessThisRedmineSso::Tasks.provider, case_insensitive_login: true)
 
       puts "✓ Case-insensitive login matching enabled"
       Rake::Task['redmine:bless_this_sso:status'].reenable
@@ -336,10 +291,7 @@ namespace :redmine do
     task :disable_case_insensitive_login => :environment do
       puts "Disabling case-insensitive login matching..."
 
-      current_settings = plugin_settings
-      current_settings['oauth_case_insensitive_login'] = '0'
-      Setting.plugin_bless_this_redmine_sso = current_settings
-      Setting.clear_cache
+      BlessThisRedmineSso::Tasks.update(BlessThisRedmineSso::Tasks.provider, case_insensitive_login: false)
 
       puts "✓ Case-insensitive login matching disabled"
       Rake::Task['redmine:bless_this_sso:status'].reenable
@@ -350,10 +302,7 @@ namespace :redmine do
     task :enable_bypass_twofa => :environment do
       puts "Enabling bypass of Redmine MFA..."
 
-      current_settings = plugin_settings
-      current_settings['oauth_bypass_twofa'] = '1'
-      Setting.plugin_bless_this_redmine_sso = current_settings
-      Setting.clear_cache
+      BlessThisRedmineSso::Tasks.update(BlessThisRedmineSso::Tasks.provider, bypass_twofa: true)
 
       puts "✓ Bypass Redmine MFA enabled"
       Rake::Task['redmine:bless_this_sso:status'].reenable
@@ -364,10 +313,7 @@ namespace :redmine do
     task :disable_bypass_twofa => :environment do
       puts "Disabling bypass of Redmine MFA..."
 
-      current_settings = plugin_settings
-      current_settings.delete('oauth_bypass_twofa')
-      Setting.plugin_bless_this_redmine_sso = current_settings
-      Setting.clear_cache
+      BlessThisRedmineSso::Tasks.update(BlessThisRedmineSso::Tasks.provider, bypass_twofa: false)
 
       puts "✓ Bypass Redmine MFA disabled"
       Rake::Task['redmine:bless_this_sso:status'].reenable
@@ -378,10 +324,7 @@ namespace :redmine do
     task :enable_pkce => :environment do
       puts "Enabling PKCE..."
 
-      current_settings = plugin_settings
-      current_settings['oauth_pkce'] = '1'
-      Setting.plugin_bless_this_redmine_sso = current_settings
-      Setting.clear_cache
+      BlessThisRedmineSso::Tasks.update(BlessThisRedmineSso::Tasks.provider, pkce: true)
 
       puts "✓ PKCE enabled"
       Rake::Task['redmine:bless_this_sso:status'].reenable
@@ -392,19 +335,17 @@ namespace :redmine do
     task :disable_pkce => :environment do
       puts "Disabling PKCE..."
 
-      current_settings = plugin_settings
-      current_settings.delete('oauth_pkce')
-      Setting.plugin_bless_this_redmine_sso = current_settings
-      Setting.clear_cache
+      BlessThisRedmineSso::Tasks.update(BlessThisRedmineSso::Tasks.provider, pkce: false)
 
       puts "✓ PKCE disabled"
       Rake::Task['redmine:bless_this_sso:status'].reenable
       Rake::Task['redmine:bless_this_sso:status'].invoke
     end
 
-    desc "Remove the link between a user and the identity at the provider (LOGIN=...)"
+    desc "Remove the link between a user and the identity at the provider (LOGIN=..., only at PROVIDER=... when given)"
     task :unlink => :environment do
-      removed = SsoIdentity.unlink(ENV['LOGIN'].to_s)
+      issuer = BlessThisRedmineSso::Tasks.provider.identity_issuer if ENV['PROVIDER'].present?
+      removed = SsoIdentity.unlink(ENV['LOGIN'].to_s, issuer)
       abort "ERROR: no user with the login '#{ENV['LOGIN']}'. Usage: rake redmine:bless_this_sso:unlink LOGIN=jsmith" if removed.nil?
 
       puts "✓ #{removed} link(s) of '#{ENV['LOGIN']}' removed; the next SSO login links the account again"
@@ -415,65 +356,24 @@ namespace :redmine do
       puts "OAuth SSO Plugin Status"
       puts "======================="
       
-      settings = plugin_settings
-      
-      if settings.empty?
+      providers = ENV['PROVIDER'].present? ? [BlessThisRedmineSso::Tasks.provider] : SsoProvider.sorted.to_a
+
+      if providers.empty?
         puts "❌ Plugin not configured"
         puts "   Run: rake redmine:bless_this_sso:configure"
         exit 0
       end
-      
-      enabled = setting_enabled?(settings['oauth_enabled'])
-      sso_only = setting_enabled?(settings['oauth_sso_only'])
-      auto_create = setting_enabled?(settings['oauth_auto_create'])
-      update_existing = setting_enabled?(settings['oauth_update_existing'])
-      match_by_email = setting_enabled?(settings['oauth_match_by_email'])
-      bypass_twofa = setting_enabled?(settings['oauth_bypass_twofa'])
-      pkce = setting_enabled?(settings['oauth_pkce'])
-      case_insensitive = if settings.key?('oauth_case_insensitive_login')
-                           setting_enabled?(settings['oauth_case_insensitive_login'])
-                         else
-                           true
-                         end
 
+      Setting.clear_cache
+      enabled = BlessThisRedmineSso::Connection.enabled?
+      sso_only = BlessThisRedmineSso::Connection.sso_only?
       puts "Status: #{enabled ? '✓ Enabled' : '❌ Disabled'}"
       puts "SSO-Only Mode: #{sso_only ? '✓ Enabled' : '❌ Disabled'}"
-      puts "Auto-create Users: #{auto_create ? '✓ Enabled' : '❌ Disabled'}"
-      puts "Update Existing Users: #{update_existing ? '✓ Enabled' : '❌ Disabled'}"
-      puts "Match Users by Email: #{match_by_email ? '✓ Enabled' : '❌ Disabled'}"
-      puts "Case-insensitive Login Matching: #{case_insensitive ? '✓ Enabled' : '❌ Disabled'}"
-      puts "Bypass Redmine MFA: #{bypass_twofa ? '✓ Enabled' : '❌ Disabled'}"
-      puts "Use PKCE: #{pkce ? '✓ Enabled' : '❌ Disabled'}"
-      puts "Default Groups: #{settings['oauth_default_groups'].blank? ? 'None' : settings['oauth_default_groups']}"
-      puts "Only Authentication Mode: #{settings['oauth_auth_source_id'].presence || 'Any'}"
-      puts ""
-      puts "Configuration:"
-      puts "  Provider Name: #{settings['oauth_provider_name']}"
-      puts "  Client (application) ID: #{settings['oauth_client_id']}"
-      puts "  Authorization URL: #{settings['oauth_authorize_url']}"
-      puts "  Token URL: #{settings['oauth_token_url']}"
-      puts "  User Info URL: #{settings['oauth_userinfo_url']}"
-      puts "  Scope: #{settings['oauth_scope']}"
-      puts "  Expected Issuer: #{settings['oauth_expected_issuer'].blank? ? 'None' : settings['oauth_expected_issuer']}"
-      puts "  Expected Client ID (aud): #{settings['oauth_expected_client_id'].blank? ? settings['oauth_client_id'] : settings['oauth_expected_client_id']}"
-      puts "  JWKS URL: #{settings['oauth_jwks_url'].blank? ? 'None' : settings['oauth_jwks_url']}"
-      puts "  Redirect URI: #{settings['oauth_redirect_uri'].empty? ? 'Auto-generated' : settings['oauth_redirect_uri']}"
-      puts "  Logout URL: #{settings['oauth_logout_url'].blank? ? 'None' : settings['oauth_logout_url']}"
-      puts "  Mapping Preset: #{settings['oauth_mapping_preset'] || 'custom'}"
-      puts "  Login Field(s): #{BlessThisRedmineSso::Connection.login_field(settings)}"
-      puts "  Email Field(s): #{settings['oauth_email_field']}"
-      puts "  First Name Field(s): #{settings['oauth_firstname_field']}"
-      puts "  Last Name Field(s): #{settings['oauth_lastname_field']}"
+      puts "Sudo Confirmation: at most #{BlessThisRedmineSso::SudoConfirmation.max_age} minute(s) old"
 
-      custom_field_settings = settings.select { |k,_| k.start_with?('oauth_custom_field_') }
-      if custom_field_settings.any?
-        puts "  Custom Field Mappings:"
-        custom_field_settings.each do |k,v|
-          cf_id = k.sub('oauth_custom_field_','')
-          cf_name = defined?(UserCustomField) ? UserCustomField.find_by(id: cf_id)&.name : nil
-          label = cf_name || "ID #{cf_id}"
-          puts "    #{label}: #{v}"
-        end
+      providers.each do |provider|
+        puts ""
+        BlessThisRedmineSso::Tasks.print_provider(provider)
       end
 
       puts ""
@@ -485,7 +385,7 @@ namespace :redmine do
 
         if sso_only
           puts ""
-          puts "⚠️  SSO-Only mode active - all logins redirect to OAuth provider"
+          puts "⚠️  SSO-Only mode active - all logins go to an OAuth provider"
         end
       end
 
@@ -497,15 +397,15 @@ namespace :redmine do
     task :test => :environment do
       puts "Testing OAuth SSO configuration..."
       
-      settings = plugin_settings
-      
-      unless setting_enabled?(settings['oauth_enabled'])
+      provider = BlessThisRedmineSso::Tasks.provider
+
+      unless BlessThisRedmineSso::Connection.enabled? && provider.active?
         puts "❌ OAuth SSO not enabled"
         exit 1
       end
       
       # Test required settings
-      problems = BlessThisRedmineSso::Connection.problems(settings)
+      problems = provider.problems
 
       if problems.any?
         puts "❌ #{problems.join("\n❌ ")}"
@@ -514,9 +414,9 @@ namespace :redmine do
       
       # Test URL accessibility (basic format check)
       urls_to_test = {
-        'Authorization URL' => settings['oauth_authorize_url'],
-        'Token URL' => settings['oauth_token_url'],
-        'User Info URL' => settings['oauth_userinfo_url']
+        'Authorization URL' => provider.authorize_url,
+        'Token URL' => provider.token_url,
+        'User Info URL' => provider.userinfo_url
       }
       
       urls_to_test.each do |name, url|
@@ -539,14 +439,14 @@ namespace :redmine do
     task :validate_flow => :environment do
       puts "Validating full OAuth flow..."
 
-      settings = plugin_settings
+      provider = BlessThisRedmineSso::Tasks.provider
 
-      unless setting_enabled?(settings['oauth_enabled'])
+      unless BlessThisRedmineSso::Connection.enabled? && provider.active?
         puts "❌ OAuth SSO not enabled"
         exit 1
       end
 
-      problems = BlessThisRedmineSso::Connection.problems(settings)
+      problems = provider.problems
       if problems.any?
         puts "❌ #{problems.join("\n❌ ")}"
         exit 1
@@ -557,10 +457,10 @@ namespace :redmine do
       require 'json'
       require 'cgi'
 
-      redirect_uri = settings['oauth_redirect_uri'].presence || 'http://localhost'
-      auth_url = "#{settings['oauth_authorize_url']}?response_type=code&client_id=#{CGI.escape(settings['oauth_client_id'])}&redirect_uri=#{CGI.escape(redirect_uri)}"
-      if settings['oauth_scope'].present?
-        auth_url += "&scope=#{CGI.escape(settings['oauth_scope'])}"
+      redirect_uri = provider.redirect_uri.presence || 'http://localhost'
+      auth_url = "#{provider.authorize_url}?response_type=code&client_id=#{CGI.escape(provider.client_id)}&redirect_uri=#{CGI.escape(redirect_uri)}"
+      if provider.scope.present?
+        auth_url += "&scope=#{CGI.escape(provider.scope)}"
       end
 
       code = ENV['OAUTH_CODE']
@@ -574,7 +474,7 @@ namespace :redmine do
         exit 0
       end
 
-      uri = URI(settings['oauth_token_url'])
+      uri = URI(provider.token_url)
       http = Net::HTTP.new(uri.host, uri.port)
       http.use_ssl = uri.scheme == 'https'
       req = Net::HTTP::Post.new(uri)
@@ -582,8 +482,8 @@ namespace :redmine do
         'grant_type' => 'authorization_code',
         'code' => code,
         'redirect_uri' => redirect_uri,
-        'client_id' => settings['oauth_client_id'],
-        'client_secret' => BlessThisRedmineSso::Connection.client_secret(settings)
+        'client_id' => provider.client_id,
+        'client_secret' => BlessThisRedmineSso::Connection.client_secret(provider)
       })
       res = http.request(req)
       if res.code.to_i >= 400
@@ -600,7 +500,7 @@ namespace :redmine do
       end
       puts "✓ Token obtained"
 
-      uri = URI(settings['oauth_userinfo_url'])
+      uri = URI(provider.userinfo_url)
       http = Net::HTTP.new(uri.host, uri.port)
       http.use_ssl = uri.scheme == 'https'
       req = Net::HTTP::Get.new(uri)
@@ -617,10 +517,10 @@ namespace :redmine do
       puts "Raw user info response:"
       puts JSON.pretty_generate(data)
 
-      login = resolve_field(data, BlessThisRedmineSso::Connection.login_keys(settings).join(','))
-      email = resolve_field(data, settings['oauth_email_field'])
-      firstname = resolve_field(data, settings['oauth_firstname_field'])
-      lastname = resolve_field(data, settings['oauth_lastname_field'])
+      login = resolve_field(data, BlessThisRedmineSso::Connection.login_keys(provider).join(','))
+      email = resolve_field(data, provider.email_field)
+      firstname = resolve_field(data, provider.firstname_field)
+      lastname = resolve_field(data, provider.lastname_field)
 
       puts "\nResolved values using current mapping:"
       puts "  login: #{login.inspect}"
@@ -636,11 +536,17 @@ namespace :redmine do
     task :reset => :environment do
       puts "Resetting OAuth SSO configuration..."
       
-      Setting.plugin_bless_this_redmine_sso = {}
-      Setting.clear_cache
-      
-      puts "✓ OAuth SSO configuration reset"
-      puts "✓ Plugin disabled"
+      provider = BlessThisRedmineSso::Tasks.find_provider
+      if ENV['PROVIDER'].present?
+        BlessThisRedmineSso::Tasks.reset(BlessThisRedmineSso::Tasks.provider)
+        puts "✓ #{provider.name} reset and disabled"
+      else
+        Setting.plugin_bless_this_redmine_sso = {}
+        Setting.clear_cache
+        BlessThisRedmineSso::Tasks.reset(provider) if provider
+        puts "✓ OAuth SSO configuration reset"
+        puts "✓ Plugin disabled"
+      end
       puts ""
       puts "To reconfigure: rake redmine:bless_this_sso:configure"
     end
@@ -651,17 +557,18 @@ namespace :redmine do
       puts "==============================="
       puts ""
       puts "Run tasks with: bundle exec rake redmine:bless_this_sso:<task> [ENV=VALUE ...]"
+      puts "Add PROVIDER=<ID or name> for one provider; without it a task is about the first one."
       puts ""
       puts "Setup tasks:"
       puts "  rake redmine:bless_this_sso:install       - Install plugin (check status)"
-      puts "  rake redmine:bless_this_sso:configure     - Configure OAuth provider"
+      puts "  rake redmine:bless_this_sso:configure     - Configure OAuth provider, a new one for a new name in PROVIDER"
       puts "  rake redmine:bless_this_sso:test          - Test configuration"
       puts "  rake redmine:bless_this_sso:validate_flow - Validate full OAuth flow"
       puts ""
       puts "Management tasks:"
       puts "  rake redmine:bless_this_sso:status                         - Show current configuration"
-      puts "  rake redmine:bless_this_sso:enable                         - Enable OAuth SSO"
-      puts "  rake redmine:bless_this_sso:disable                        - Disable OAuth SSO"
+      puts "  rake redmine:bless_this_sso:enable                         - Enable OAuth SSO, or only the PROVIDER"
+      puts "  rake redmine:bless_this_sso:disable                        - Disable OAuth SSO, or only the PROVIDER"
       puts "  rake redmine:bless_this_sso:enable_sso_only                - Enable SSO-only mode"
       puts "  rake redmine:bless_this_sso:disable_sso_only               - Disable SSO-only mode"
       puts "  rake redmine:bless_this_sso:enable_match_by_email          - Match users by email"
@@ -712,10 +619,10 @@ namespace :redmine do
       puts "  OAUTH_AUTO_CREATE            - Auto-create users (1 or 0, default 0)"
       puts "  OAUTH_UPDATE_EXISTING        - Update existing users (1 or 0)"
       puts "  OAUTH_MATCH_BY_EMAIL         - Match users by verified email when logins differ (1 or 0)"
-      puts "  OAUTH_AUTH_SOURCE_ID         - Only link and create accounts with this authentication mode (ID, default any)"
+      puts "  OAUTH_AUTH_SOURCE_ID         - Only link and create accounts with this authentication mode (ID), or any, internal, own"
       puts "  OAUTH_CASE_INSENSITIVE_LOGIN - Ignore login casing when matching users (1 or 0)"
       puts "  OAUTH_BYPASS_TWOFA           - Skip Redmine two-factor authentication (1 or 0)"
-      puts "  OAUTH_SUDO_MAX_AGE           - Maximum age in minutes of a sign-in that confirms sudo mode (1 to 60, default 5)"
+      puts "  OAUTH_SUDO_MAX_AGE           - Maximum age in minutes of a sign-in that confirms sudo mode (1 to 60, default 5), for all providers, without PROVIDER"
       puts "  OAUTH_PKCE                   - Use PKCE code challenge (1 or 0, default 1)"
       puts ""
       puts "Example:"

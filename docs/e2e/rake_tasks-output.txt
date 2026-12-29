@@ -3,8 +3,8 @@ Configuring OAuth SSO plugin...
 ✓ Loaded discovery metadata from http://127.0.0.1:3991/.well-known/openid-configuration
 ✓ OAuth SSO configured successfully
 
-Configuration:
-  Provider Name: FakeIdP (rake)
+Provider 95: FakeIdP (rake)
+  Active: ✓ Enabled
   Client (application) ID: redmine-e2e
   Authorization URL: http://127.0.0.1:3991/authorize
   Token URL: http://127.0.0.1:3991/token
@@ -14,21 +14,23 @@ Configuration:
   Expected Client ID (aud): redmine-e2e
   JWKS URL: http://127.0.0.1:3991/jwks
   Redirect URI: Auto-generated
+  Logout URL: http://127.0.0.1:3991/logout
   Mapping Preset: generic
   Login Field(s): preferred_username,sub,login,userPrincipalName
-  Case-insensitive Login Matching: Enabled
   Email Field(s): email,mail,userPrincipalName
   First Name Field(s): given_name,firstName,first_name,givenName
   Last Name Field(s): family_name,lastName,last_name,sn
-  Logout URL: http://127.0.0.1:3991/logout
-  Auto-create Users: Disabled
-  Update Existing Users: Enabled
-  Match Users by Email: Disabled
-  Bypass Redmine MFA: Enabled
-  Use PKCE: Enabled
+  Accounts (authentication mode ID, any, internal or own): any
+  Auto-create Users: ❌ Disabled
+  Update Existing Users: ✓ Enabled
+  Match Users by Email: ❌ Disabled
+  Case-insensitive Login Matching: ✓ Enabled
+  Bypass Redmine MFA: ✓ Enabled
+  Use PKCE: ✓ Enabled
   Default Groups: None
+  Linked Users: 1
 
-OAuth SSO is now enabled. Test at: /oauth/sso/authorize
+OAuth SSO is now enabled. Test at: /oauth/sso/authorize?provider=95
 To enable SSO-only mode: rake redmine:bless_this_sso:enable_sso_only
 
 $ rake redmine:bless_this_sso:status   (exit 0)
@@ -36,16 +38,10 @@ OAuth SSO Plugin Status
 =======================
 Status: ✓ Enabled
 SSO-Only Mode: ❌ Disabled
-Auto-create Users: ❌ Disabled
-Update Existing Users: ✓ Enabled
-Match Users by Email: ❌ Disabled
-Case-insensitive Login Matching: ✓ Enabled
-Bypass Redmine MFA: ✓ Enabled
-Use PKCE: ✓ Enabled
-Default Groups: None
+Sudo Confirmation: at most 5 minute(s) old
 
-Configuration:
-  Provider Name: FakeIdP (rake)
+Provider 95: FakeIdP (rake)
+  Active: ✓ Enabled
   Client (application) ID: redmine-e2e
   Authorization URL: http://127.0.0.1:3991/authorize
   Token URL: http://127.0.0.1:3991/token
@@ -61,6 +57,15 @@ Configuration:
   Email Field(s): email,mail,userPrincipalName
   First Name Field(s): given_name,firstName,first_name,givenName
   Last Name Field(s): family_name,lastName,last_name,sn
+  Accounts (authentication mode ID, any, internal or own): any
+  Auto-create Users: ❌ Disabled
+  Update Existing Users: ✓ Enabled
+  Match Users by Email: ❌ Disabled
+  Case-insensitive Login Matching: ✓ Enabled
+  Bypass Redmine MFA: ✓ Enabled
+  Use PKCE: ✓ Enabled
+  Default Groups: None
+  Linked Users: 1
 
 OAuth endpoints:
   Login: /oauth/sso/authorize
@@ -104,16 +109,10 @@ OAuth SSO Plugin Status
 =======================
 Status: ✓ Enabled
 SSO-Only Mode: ❌ Disabled
-Auto-create Users: ❌ Disabled
-Update Existing Users: ✓ Enabled
-Match Users by Email: ❌ Disabled
-Case-insensitive Login Matching: ✓ Enabled
-Bypass Redmine MFA: ✓ Enabled
-Use PKCE: ✓ Enabled
-Default Groups: None
+Sudo Confirmation: at most 5 minute(s) old
 
-Configuration:
-  Provider Name: FakeIdP (rake)
+Provider 95: FakeIdP (rake)
+  Active: ✓ Enabled
   Client (application) ID: redmine-e2e
   Authorization URL: http://127.0.0.1:3991/authorize
   Token URL: http://127.0.0.1:3991/token
@@ -129,6 +128,15 @@ Configuration:
   Email Field(s): email,mail,userPrincipalName
   First Name Field(s): given_name,firstName,first_name,givenName
   Last Name Field(s): family_name,lastName,last_name,sn
+  Accounts (authentication mode ID, any, internal or own): any
+  Auto-create Users: ❌ Disabled
+  Update Existing Users: ✓ Enabled
+  Match Users by Email: ❌ Disabled
+  Case-insensitive Login Matching: ✓ Enabled
+  Bypass Redmine MFA: ✓ Enabled
+  Use PKCE: ✓ Enabled
+  Default Groups: None
+  Linked Users: 1
 
 OAuth endpoints:
   Login: /oauth/sso/authorize
@@ -143,16 +151,10 @@ OAuth SSO Plugin Status
 =======================
 Status: ✓ Enabled
 SSO-Only Mode: ❌ Disabled
-Auto-create Users: ❌ Disabled
-Update Existing Users: ✓ Enabled
-Match Users by Email: ❌ Disabled
-Case-insensitive Login Matching: ✓ Enabled
-Bypass Redmine MFA: ✓ Enabled
-Use PKCE: ❌ Disabled
-Default Groups: None
+Sudo Confirmation: at most 5 minute(s) old
 
-Configuration:
-  Provider Name: FakeIdP (rake)
+Provider 95: FakeIdP (rake)
+  Active: ✓ Enabled
   Client (application) ID: redmine-e2e
   Authorization URL: http://127.0.0.1:3991/authorize
   Token URL: http://127.0.0.1:3991/token
@@ -168,6 +170,15 @@ Configuration:
   Email Field(s): email,mail,userPrincipalName
   First Name Field(s): given_name,firstName,first_name,givenName
   Last Name Field(s): family_name,lastName,last_name,sn
+  Accounts (authentication mode ID, any, internal or own): any
+  Auto-create Users: ❌ Disabled
+  Update Existing Users: ✓ Enabled
+  Match Users by Email: ❌ Disabled
+  Case-insensitive Login Matching: ✓ Enabled
+  Bypass Redmine MFA: ✓ Enabled
+  Use PKCE: ❌ Disabled
+  Default Groups: None
+  Linked Users: 1
 
 OAuth endpoints:
   Login: /oauth/sso/authorize
@@ -182,16 +193,10 @@ OAuth SSO Plugin Status
 =======================
 Status: ✓ Enabled
 SSO-Only Mode: ❌ Disabled
-Auto-create Users: ❌ Disabled
-Update Existing Users: ✓ Enabled
-Match Users by Email: ✓ Enabled
-Case-insensitive Login Matching: ✓ Enabled
-Bypass Redmine MFA: ✓ Enabled
-Use PKCE: ❌ Disabled
-Default Groups: None
+Sudo Confirmation: at most 5 minute(s) old
 
-Configuration:
-  Provider Name: FakeIdP (rake)
+Provider 95: FakeIdP (rake)
+  Active: ✓ Enabled
   Client (application) ID: redmine-e2e
   Authorization URL: http://127.0.0.1:3991/authorize
   Token URL: http://127.0.0.1:3991/token
@@ -207,6 +212,15 @@ Configuration:
   Email Field(s): email,mail,userPrincipalName
   First Name Field(s): given_name,firstName,first_name,givenName
   Last Name Field(s): family_name,lastName,last_name,sn
+  Accounts (authentication mode ID, any, internal or own): any
+  Auto-create Users: ❌ Disabled
+  Update Existing Users: ✓ Enabled
+  Match Users by Email: ✓ Enabled
+  Case-insensitive Login Matching: ✓ Enabled
+  Bypass Redmine MFA: ✓ Enabled
+  Use PKCE: ❌ Disabled
+  Default Groups: None
+  Linked Users: 1
 
 OAuth endpoints:
   Login: /oauth/sso/authorize
@@ -221,16 +235,10 @@ OAuth SSO Plugin Status
 =======================
 Status: ✓ Enabled
 SSO-Only Mode: ❌ Disabled
-Auto-create Users: ❌ Disabled
-Update Existing Users: ✓ Enabled
-Match Users by Email: ❌ Disabled
-Case-insensitive Login Matching: ✓ Enabled
-Bypass Redmine MFA: ✓ Enabled
-Use PKCE: ❌ Disabled
-Default Groups: None
+Sudo Confirmation: at most 5 minute(s) old
 
-Configuration:
-  Provider Name: FakeIdP (rake)
+Provider 95: FakeIdP (rake)
+  Active: ✓ Enabled
   Client (application) ID: redmine-e2e
   Authorization URL: http://127.0.0.1:3991/authorize
   Token URL: http://127.0.0.1:3991/token
@@ -246,6 +254,15 @@ Configuration:
   Email Field(s): email,mail,userPrincipalName
   First Name Field(s): given_name,firstName,first_name,givenName
   Last Name Field(s): family_name,lastName,last_name,sn
+  Accounts (authentication mode ID, any, internal or own): any
+  Auto-create Users: ❌ Disabled
+  Update Existing Users: ✓ Enabled
+  Match Users by Email: ❌ Disabled
+  Case-insensitive Login Matching: ✓ Enabled
+  Bypass Redmine MFA: ✓ Enabled
+  Use PKCE: ❌ Disabled
+  Default Groups: None
+  Linked Users: 1
 
 OAuth endpoints:
   Login: /oauth/sso/authorize
@@ -260,16 +277,10 @@ OAuth SSO Plugin Status
 =======================
 Status: ✓ Enabled
 SSO-Only Mode: ❌ Disabled
-Auto-create Users: ❌ Disabled
-Update Existing Users: ✓ Enabled
-Match Users by Email: ❌ Disabled
-Case-insensitive Login Matching: ✓ Enabled
-Bypass Redmine MFA: ✓ Enabled
-Use PKCE: ❌ Disabled
-Default Groups: None
+Sudo Confirmation: at most 5 minute(s) old
 
-Configuration:
-  Provider Name: FakeIdP (rake)
+Provider 95: FakeIdP (rake)
+  Active: ✓ Enabled
   Client (application) ID: redmine-e2e
   Authorization URL: http://127.0.0.1:3991/authorize
   Token URL: http://127.0.0.1:3991/token
@@ -285,6 +296,15 @@ Configuration:
   Email Field(s): email,mail,userPrincipalName
   First Name Field(s): given_name,firstName,first_name,givenName
   Last Name Field(s): family_name,lastName,last_name,sn
+  Accounts (authentication mode ID, any, internal or own): any
+  Auto-create Users: ❌ Disabled
+  Update Existing Users: ✓ Enabled
+  Match Users by Email: ❌ Disabled
+  Case-insensitive Login Matching: ✓ Enabled
+  Bypass Redmine MFA: ✓ Enabled
+  Use PKCE: ❌ Disabled
+  Default Groups: None
+  Linked Users: 1
 
 OAuth endpoints:
   Login: /oauth/sso/authorize
@@ -299,16 +319,10 @@ OAuth SSO Plugin Status
 =======================
 Status: ✓ Enabled
 SSO-Only Mode: ❌ Disabled
-Auto-create Users: ❌ Disabled
-Update Existing Users: ✓ Enabled
-Match Users by Email: ❌ Disabled
-Case-insensitive Login Matching: ❌ Disabled
-Bypass Redmine MFA: ✓ Enabled
-Use PKCE: ❌ Disabled
-Default Groups: None
+Sudo Confirmation: at most 5 minute(s) old
 
-Configuration:
-  Provider Name: FakeIdP (rake)
+Provider 95: FakeIdP (rake)
+  Active: ✓ Enabled
   Client (application) ID: redmine-e2e
   Authorization URL: http://127.0.0.1:3991/authorize
   Token URL: http://127.0.0.1:3991/token
@@ -324,6 +338,15 @@ Configuration:
   Email Field(s): email,mail,userPrincipalName
   First Name Field(s): given_name,firstName,first_name,givenName
   Last Name Field(s): family_name,lastName,last_name,sn
+  Accounts (authentication mode ID, any, internal or own): any
+  Auto-create Users: ❌ Disabled
+  Update Existing Users: ✓ Enabled
+  Match Users by Email: ❌ Disabled
+  Case-insensitive Login Matching: ❌ Disabled
+  Bypass Redmine MFA: ✓ Enabled
+  Use PKCE: ❌ Disabled
+  Default Groups: None
+  Linked Users: 1
 
 OAuth endpoints:
   Login: /oauth/sso/authorize
@@ -338,16 +361,10 @@ OAuth SSO Plugin Status
 =======================
 Status: ✓ Enabled
 SSO-Only Mode: ❌ Disabled
-Auto-create Users: ❌ Disabled
-Update Existing Users: ✓ Enabled
-Match Users by Email: ❌ Disabled
-Case-insensitive Login Matching: ❌ Disabled
-Bypass Redmine MFA: ✓ Enabled
-Use PKCE: ❌ Disabled
-Default Groups: None
+Sudo Confirmation: at most 5 minute(s) old
 
-Configuration:
-  Provider Name: FakeIdP (rake)
+Provider 95: FakeIdP (rake)
+  Active: ✓ Enabled
   Client (application) ID: redmine-e2e
   Authorization URL: http://127.0.0.1:3991/authorize
   Token URL: http://127.0.0.1:3991/token
@@ -363,6 +380,15 @@ Configuration:
   Email Field(s): email,mail,userPrincipalName
   First Name Field(s): given_name,firstName,first_name,givenName
   Last Name Field(s): family_name,lastName,last_name,sn
+  Accounts (authentication mode ID, any, internal or own): any
+  Auto-create Users: ❌ Disabled
+  Update Existing Users: ✓ Enabled
+  Match Users by Email: ❌ Disabled
+  Case-insensitive Login Matching: ❌ Disabled
+  Bypass Redmine MFA: ✓ Enabled
+  Use PKCE: ❌ Disabled
+  Default Groups: None
+  Linked Users: 1
 
 OAuth endpoints:
   Login: /oauth/sso/authorize
@@ -377,16 +403,10 @@ OAuth SSO Plugin Status
 =======================
 Status: ✓ Enabled
 SSO-Only Mode: ❌ Disabled
-Auto-create Users: ❌ Disabled
-Update Existing Users: ✓ Enabled
-Match Users by Email: ❌ Disabled
-Case-insensitive Login Matching: ❌ Disabled
-Bypass Redmine MFA: ❌ Disabled
-Use PKCE: ❌ Disabled
-Default Groups: None
+Sudo Confirmation: at most 5 minute(s) old
 
-Configuration:
-  Provider Name: FakeIdP (rake)
+Provider 95: FakeIdP (rake)
+  Active: ✓ Enabled
   Client (application) ID: redmine-e2e
   Authorization URL: http://127.0.0.1:3991/authorize
   Token URL: http://127.0.0.1:3991/token
@@ -402,6 +422,15 @@ Configuration:
   Email Field(s): email,mail,userPrincipalName
   First Name Field(s): given_name,firstName,first_name,givenName
   Last Name Field(s): family_name,lastName,last_name,sn
+  Accounts (authentication mode ID, any, internal or own): any
+  Auto-create Users: ❌ Disabled
+  Update Existing Users: ✓ Enabled
+  Match Users by Email: ❌ Disabled
+  Case-insensitive Login Matching: ❌ Disabled
+  Bypass Redmine MFA: ❌ Disabled
+  Use PKCE: ❌ Disabled
+  Default Groups: None
+  Linked Users: 1
 
 OAuth endpoints:
   Login: /oauth/sso/authorize
@@ -416,22 +445,15 @@ $ LOGIN=nobody rake redmine:bless_this_sso:unlink   (exit non-zero)
 ERROR: no user with the login 'nobody'. Usage: rake redmine:bless_this_sso:unlink LOGIN=jsmith
 
 $ rake redmine:bless_this_sso:disable   (exit 0)
-Disabling OAuth SSO...
 ✓ OAuth SSO disabled
 OAuth SSO Plugin Status
 =======================
 Status: ❌ Disabled
 SSO-Only Mode: ❌ Disabled
-Auto-create Users: ❌ Disabled
-Update Existing Users: ✓ Enabled
-Match Users by Email: ❌ Disabled
-Case-insensitive Login Matching: ❌ Disabled
-Bypass Redmine MFA: ❌ Disabled
-Use PKCE: ❌ Disabled
-Default Groups: None
+Sudo Confirmation: at most 5 minute(s) old
 
-Configuration:
-  Provider Name: FakeIdP (rake)
+Provider 95: FakeIdP (rake)
+  Active: ✓ Enabled
   Client (application) ID: redmine-e2e
   Authorization URL: http://127.0.0.1:3991/authorize
   Token URL: http://127.0.0.1:3991/token
@@ -447,6 +469,15 @@ Configuration:
   Email Field(s): email,mail,userPrincipalName
   First Name Field(s): given_name,firstName,first_name,givenName
   Last Name Field(s): family_name,lastName,last_name,sn
+  Accounts (authentication mode ID, any, internal or own): any
+  Auto-create Users: ❌ Disabled
+  Update Existing Users: ✓ Enabled
+  Match Users by Email: ❌ Disabled
+  Case-insensitive Login Matching: ❌ Disabled
+  Bypass Redmine MFA: ❌ Disabled
+  Use PKCE: ❌ Disabled
+  Default Groups: None
+  Linked Users: 1
 
 
 To enable OAuth SSO: rake redmine:bless_this_sso:enable
@@ -456,22 +487,15 @@ Testing OAuth SSO configuration...
 ❌ OAuth SSO not enabled
 
 $ rake redmine:bless_this_sso:enable   (exit 0)
-Enabling OAuth SSO...
 ✓ OAuth SSO enabled
 OAuth SSO Plugin Status
 =======================
 Status: ✓ Enabled
 SSO-Only Mode: ❌ Disabled
-Auto-create Users: ❌ Disabled
-Update Existing Users: ✓ Enabled
-Match Users by Email: ❌ Disabled
-Case-insensitive Login Matching: ❌ Disabled
-Bypass Redmine MFA: ❌ Disabled
-Use PKCE: ❌ Disabled
-Default Groups: None
+Sudo Confirmation: at most 5 minute(s) old
 
-Configuration:
-  Provider Name: FakeIdP (rake)
+Provider 95: FakeIdP (rake)
+  Active: ✓ Enabled
   Client (application) ID: redmine-e2e
   Authorization URL: http://127.0.0.1:3991/authorize
   Token URL: http://127.0.0.1:3991/token
@@ -487,6 +511,15 @@ Configuration:
   Email Field(s): email,mail,userPrincipalName
   First Name Field(s): given_name,firstName,first_name,givenName
   Last Name Field(s): family_name,lastName,last_name,sn
+  Accounts (authentication mode ID, any, internal or own): any
+  Auto-create Users: ❌ Disabled
+  Update Existing Users: ✓ Enabled
+  Match Users by Email: ❌ Disabled
+  Case-insensitive Login Matching: ❌ Disabled
+  Bypass Redmine MFA: ❌ Disabled
+  Use PKCE: ❌ Disabled
+  Default Groups: None
+  Linked Users: 1
 
 OAuth endpoints:
   Login: /oauth/sso/authorize
@@ -494,22 +527,101 @@ OAuth endpoints:
 
 To disable OAuth SSO: rake redmine:bless_this_sso:disable
 
+$ PROVIDER=Second OAUTH_AUTHORIZE_URL=https://second.example.com/authorize OAUTH_TOKEN_URL=https://second.example.com/token OAUTH_USERINFO_URL=https://second.example.com/userinfo OAUTH_EXPECTED_ISSUER=https://second.example.com OAUTH_CLIENT_ID=second OAUTH_CLIENT_SECRET=*** rake redmine:bless_this_sso:configure   (exit 0)
+Configuring OAuth SSO plugin...
+✓ OAuth SSO configured successfully
+
+Provider 96: Second
+  Active: ✓ Enabled
+  Client (application) ID: second
+  Authorization URL: https://second.example.com/authorize
+  Token URL: https://second.example.com/token
+  User Info URL: https://second.example.com/userinfo
+  Scope: openid email profile
+  Expected Issuer: https://second.example.com
+  Expected Client ID (aud): second
+  JWKS URL: None
+  Redirect URI: Auto-generated
+  Logout URL: None
+  Mapping Preset: generic
+  Login Field(s): preferred_username,sub,login,userPrincipalName
+  Email Field(s): email,mail,userPrincipalName
+  First Name Field(s): given_name,firstName,first_name,givenName
+  Last Name Field(s): family_name,lastName,last_name,sn
+  Accounts (authentication mode ID, any, internal or own): own
+  Auto-create Users: ❌ Disabled
+  Update Existing Users: ✓ Enabled
+  Match Users by Email: ❌ Disabled
+  Case-insensitive Login Matching: ✓ Enabled
+  Bypass Redmine MFA: ✓ Enabled
+  Use PKCE: ✓ Enabled
+  Default Groups: None
+  Linked Users: 0
+
+OAuth SSO is now enabled. Test at: /oauth/sso/authorize?provider=96
+To enable SSO-only mode: rake redmine:bless_this_sso:enable_sso_only
+
+$ PROVIDER=Second rake redmine:bless_this_sso:disable   (exit 0)
+✓ Second disabled
+OAuth SSO Plugin Status
+=======================
+Status: ✓ Enabled
+SSO-Only Mode: ❌ Disabled
+Sudo Confirmation: at most 5 minute(s) old
+
+Provider 96: Second
+  Active: ❌ Disabled
+  Client (application) ID: second
+  Authorization URL: https://second.example.com/authorize
+  Token URL: https://second.example.com/token
+  User Info URL: https://second.example.com/userinfo
+  Scope: openid email profile
+  Expected Issuer: https://second.example.com
+  Expected Client ID (aud): second
+  JWKS URL: None
+  Redirect URI: Auto-generated
+  Logout URL: None
+  Mapping Preset: generic
+  Login Field(s): preferred_username,sub,login,userPrincipalName
+  Email Field(s): email,mail,userPrincipalName
+  First Name Field(s): given_name,firstName,first_name,givenName
+  Last Name Field(s): family_name,lastName,last_name,sn
+  Accounts (authentication mode ID, any, internal or own): own
+  Auto-create Users: ❌ Disabled
+  Update Existing Users: ✓ Enabled
+  Match Users by Email: ❌ Disabled
+  Case-insensitive Login Matching: ✓ Enabled
+  Bypass Redmine MFA: ✓ Enabled
+  Use PKCE: ✓ Enabled
+  Default Groups: None
+  Linked Users: 0
+
+OAuth endpoints:
+  Login: /oauth/sso/authorize
+  Callback: /oauth/callback
+
+To disable OAuth SSO: rake redmine:bless_this_sso:disable
+
+$ PROVIDER=Third rake redmine:bless_this_sso:enable   (exit non-zero)
+ERROR: no provider 'Third'. Run: rake redmine:bless_this_sso:configure
+
 $ rake redmine:bless_this_sso:help   (exit 0)
 Available OAuth SSO rake tasks:
 ===============================
 
 Run tasks with: bundle exec rake redmine:bless_this_sso:<task> [ENV=VALUE ...]
+Add PROVIDER=<ID or name> for one provider; without it a task is about the first one.
 
 Setup tasks:
   rake redmine:bless_this_sso:install       - Install plugin (check status)
-  rake redmine:bless_this_sso:configure     - Configure OAuth provider
+  rake redmine:bless_this_sso:configure     - Configure OAuth provider, a new one for a new name in PROVIDER
   rake redmine:bless_this_sso:test          - Test configuration
   rake redmine:bless_this_sso:validate_flow - Validate full OAuth flow
 
 Management tasks:
   rake redmine:bless_this_sso:status                         - Show current configuration
-  rake redmine:bless_this_sso:enable                         - Enable OAuth SSO
-  rake redmine:bless_this_sso:disable                        - Disable OAuth SSO
+  rake redmine:bless_this_sso:enable                         - Enable OAuth SSO, or only the PROVIDER
+  rake redmine:bless_this_sso:disable                        - Disable OAuth SSO, or only the PROVIDER
   rake redmine:bless_this_sso:enable_sso_only                - Enable SSO-only mode
   rake redmine:bless_this_sso:disable_sso_only               - Disable SSO-only mode
   rake redmine:bless_this_sso:enable_match_by_email          - Match users by email
@@ -560,8 +672,10 @@ Mapping and provisioning options:
   OAUTH_AUTO_CREATE            - Auto-create users (1 or 0, default 0)
   OAUTH_UPDATE_EXISTING        - Update existing users (1 or 0)
   OAUTH_MATCH_BY_EMAIL         - Match users by verified email when logins differ (1 or 0)
+  OAUTH_AUTH_SOURCE_ID         - Only link and create accounts with this authentication mode (ID), or any, internal, own
   OAUTH_CASE_INSENSITIVE_LOGIN - Ignore login casing when matching users (1 or 0)
   OAUTH_BYPASS_TWOFA           - Skip Redmine two-factor authentication (1 or 0)
+  OAUTH_SUDO_MAX_AGE           - Maximum age in minutes of a sign-in that confirms sudo mode (1 to 60, default 5), for all providers, without PROVIDER
   OAUTH_PKCE                   - Use PKCE code challenge (1 or 0, default 1)
 
 Example:

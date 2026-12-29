@@ -1,55 +1,6 @@
 module BlessThisRedmineSso
   class Hooks < Redmine::Hook::ViewListener
-    def view_account_login_top(context = {})
-      settings = Setting.plugin_bless_this_redmine_sso
-      return '' unless %w[1 true].include?(settings['oauth_enabled'].to_s.downcase)
-
-      # Don't show OAuth button if SSO-only mode is enabled (user should be redirected before seeing this)
-      return '' if %w[1 true].include?(settings['oauth_sso_only'].to_s.downcase)
-
-      provider_name = settings['oauth_provider_name'] || 'OAuth Provider'
-      login_text = l(:label_login_with_provider, scope: :bless_this_redmine_sso, provider: h(provider_name))
-      logout_url = settings['oauth_logout_url'].to_s
-      logout_label = l(:label_sso_logout, scope: :bless_this_redmine_sso)
-
-      back_url_field = ''
-      if (request = context[:request])
-        back_url_param = request.params[:back_url]
-        if back_url_param.present?
-          back_url_field = "            <input type=\"hidden\" name=\"back_url\" value=\"#{h(back_url_param)}\" />\n"
-        end
-      end
-
-      button_html = <<~HTML
-        <div id="oauth-login">
-          <form action="/oauth/sso/authorize" method="get">
-#{back_url_field}            <input type="submit" value="#{login_text}" id="oauth-login-submit" />
-          </form>
-        </div>
-      HTML
-
-      script_html = ''
-      unless logout_url.blank?
-        script_html = <<~HTML
-          <script>
-            document.addEventListener('DOMContentLoaded', function() {
-              var menu = document.querySelector('#top-menu #account ul');
-              if (menu) {
-                var li = document.createElement('li');
-                var link = document.createElement('a');
-                link.href = '#{h(logout_url)}';
-                link.textContent = #{logout_label.to_json};
-                link.className = 'logout';
-                li.appendChild(link);
-                menu.appendChild(li);
-              }
-            });
-          </script>
-        HTML
-      end
-
-      (button_html + script_html).html_safe
-    end
+    render_on :view_account_login_top, partial: 'oauth/login_page'
 
     def view_layouts_base_html_head(_context = {})
       stylesheet_link_tag('bless_this_redmine_sso', plugin: 'bless_this_redmine_sso')

@@ -10,7 +10,7 @@
 import crypto from 'node:crypto';
 import { e2e } from '../../.codex/e2e/lib.mjs';
 import { startIdp } from './_fake_idp.mjs';
-import { configure, rails, ssoLogin, loggedInAs, check, showAccount } from './_sso.mjs';
+import { configure, rails, ssoLogin, loggedInAs, check, showAccount, openProviders } from './_sso.mjs';
 
 const TOTP_KEY = 'JBSWY3DPEHPK3PXP';
 function totp() {
@@ -74,14 +74,14 @@ try {
   await t.anonymous();
   await ssoLogin(t, 'admin');
   check(t, (await loggedInAs(t.page)) === 'admin', 'admin logged in through SSO');
-  await t.go('/settings/plugin/bless_this_redmine_sso');
-  check(t, (await t.page.locator('#sudo_password').count()) === 0, 'SSO admin: no sudo prompt when opening the settings');
-  await t.page.fill('#settings_oauth_provider_name', 'FakeIdP (sudo test)');
-  await t.page.click('form[action*="settings/plugin"] input[type=submit]');
+  await openProviders(t, 'FakeIdP');
+  check(t, (await t.page.locator('#sudo_password').count()) === 0, 'SSO admin: no sudo prompt when opening the provider');
+  await t.page.fill('#sso_provider_name', 'FakeIdP (sudo test)');
+  await t.page.click('#sso-provider-form input[type=submit]');
   await t.settle();
   check(t, (await t.page.locator('#sudo_password').count()) === 0, 'SSO admin: no sudo prompt when saving');
   check(t, (await t.page.locator('#flash_notice').count()) === 1, 'SSO admin: settings saved');
-  check(t, rails(`puts Setting.plugin_bless_this_redmine_sso['oauth_provider_name']`) === 'FakeIdP (sudo test)', 'setting stored');
+  check(t, rails(`puts SsoProvider.sorted.first.name`) === 'FakeIdP (sudo test)', 'setting stored');
   await t.shot('sudo-sso-admin', 'Admin signed in through SSO saves the plugin settings without a password prompt: the SSO login started sudo mode');
   await t.go('/users/new');
   check(t, (await t.page.locator('#sudo_password').count()) === 0 && (await t.page.locator('#user_login').count()) === 1, 'SSO admin: new user form without sudo prompt');
@@ -92,13 +92,13 @@ try {
   await t.anonymous();
   await ssoLogin(t, 'newbie');
   check(t, (await loggedInAs(t.page)) === 'sso.newbie', 'SSO-only admin logged in');
-  await t.go('/settings/plugin/bless_this_redmine_sso');
+  await openProviders(t, 'FakeIdP');
   check(t, (await t.page.locator('#sudo_password').count()) === 0, 'SSO-only admin: no sudo prompt');
-  await t.page.fill('#settings_oauth_provider_name', 'FakeIdP (sudo by SSO admin)');
-  await t.page.click('form[action*="settings/plugin"] input[type=submit]');
+  await t.page.fill('#sso_provider_name', 'FakeIdP (sudo by SSO admin)');
+  await t.page.click('#sso-provider-form input[type=submit]');
   await t.settle();
   check(t, (await t.page.locator('#flash_notice').count()) === 1, 'SSO-only admin: settings saved');
-  check(t, rails(`puts Setting.plugin_bless_this_redmine_sso['oauth_provider_name']`) === 'FakeIdP (sudo by SSO admin)', 'SSO-only admin: stored');
+  check(t, rails(`puts SsoProvider.sorted.first.name`) === 'FakeIdP (sudo by SSO admin)', 'SSO-only admin: stored');
   await t.shot('sudo-sso-only-admin', 'Admin that only exists through SSO (no password of its own) saves the plugin settings: no password prompt, saved');
 
   // --- refusals: sudo mode gives no rights
@@ -106,11 +106,13 @@ try {
     await t.anonymous();
     await ssoLogin(t, who);
     await t.go('/settings/plugin/bless_this_redmine_sso', { status: 403 });
+    await t.go('/sso_providers', { status: 403 });
     await t.shot(`sudo-no-rights-${who}`, `${who} signed in through SSO: sudo mode is on but the plugin settings still answer 403`);
   }
   for (const who of ['reporter', 'outsider']) {
     await t.login(who);
     await t.go('/settings/plugin/bless_this_redmine_sso', { status: 403 });
+    await t.go('/sso_providers', { status: 403 });
   }
   await t.anonymous();
   await t.go('/settings/plugin/bless_this_redmine_sso');

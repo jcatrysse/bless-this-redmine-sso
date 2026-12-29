@@ -12,11 +12,11 @@ module BlessThisRedmineSso
       module InstanceMethods
         def login
           # Check if SSO-only mode is enabled
-          settings = Setting.plugin_bless_this_redmine_sso
-          if %w[1 true].include?(settings['oauth_enabled'].to_s.downcase) &&
-             %w[1 true].include?(settings['oauth_sso_only'].to_s.downcase)
-            if request.get? && flash[:oauth_refused]
-              render 'oauth/refused', locals: { settings: settings }
+          if BlessThisRedmineSso::Connection.sso_only?
+            # With one provider, only after a refused login: the page then shows
+            # why. With more, people choose here where to sign in.
+            if request.get? && (flash[:oauth_refused] || SsoProvider.available.count != 1)
+              render 'oauth/choose'
               return
             end
 
@@ -58,7 +58,9 @@ module BlessThisRedmineSso
           pending = session.delete(:oauth_pending)&.with_indifferent_access
           return super unless pending && pending[:user_id] == user.id
 
-          if SsoIdentity.user_for(pending[:identity]) != user && !SsoIdentity.link(user, pending[:identity])
+          if !SsoProvider.available.exists?(id: pending[:provider_id])
+            refuse_sso_login l(:flash_oauth_not_configured, scope: :bless_this_redmine_sso)
+          elsif SsoIdentity.user_for(pending[:identity]) != user && !SsoIdentity.link(user, pending[:identity])
             refuse_sso_login l(:flash_identity_conflict, scope: :bless_this_redmine_sso)
           elsif !user.update_from_sso(pending[:profile])
             refuse_sso_login ERB::Util.h(user.errors.full_messages.join(', '))

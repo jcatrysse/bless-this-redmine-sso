@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 module BlessThisRedmineSso
-  # Reads the connection settings, for the controller, the settings page and
-  # the rake tasks alike.
+  # Reads the settings and the connection of a provider, for the controllers,
+  # the pages and the rake tasks alike.
   module Connection
     # Keys with the name of a person: not unique, and users can often change it.
     # The settings page warns when one of them is a login field.
@@ -16,22 +16,24 @@ module BlessThisRedmineSso
       name,preferred_username,sub
     ].freeze
 
-    # Key in config/configuration.yml that takes precedence over the setting.
+    # Key in config/configuration.yml that takes precedence over the stored
+    # secret of the provider with ID 1. The others have _<ID> after it, so that
+    # a secret never goes to another provider.
     CLIENT_SECRET_KEY = 'bless_this_sso_client_secret'
 
-    REQUIRED_SETTINGS = {
-      'oauth_client_id' => :label_client_id,
-      'oauth_authorize_url' => :label_authorize_url,
-      'oauth_token_url' => :label_token_url,
-      'oauth_userinfo_url' => :label_userinfo_url,
-      'oauth_expected_issuer' => :label_expected_issuer
+    REQUIRED = {
+      client_id: :label_client_id,
+      authorize_url: :label_authorize_url,
+      token_url: :label_token_url,
+      userinfo_url: :label_userinfo_url,
+      expected_issuer: :label_expected_issuer
     }.freeze
 
     # The client secret and the tokens go to these, the keys come from them.
-    TLS_SETTINGS = {
-      'oauth_token_url' => :label_token_url,
-      'oauth_userinfo_url' => :label_userinfo_url,
-      'oauth_jwks_url' => :label_jwks_url
+    TLS = {
+      token_url: :label_token_url,
+      userinfo_url: :label_userinfo_url,
+      jwks_url: :label_jwks_url
     }.freeze
 
     # Issuers of Microsoft Entra ID (v2.0, the national clouds and v1.0); the
@@ -40,24 +42,46 @@ module BlessThisRedmineSso
     TENANT_ID = /\A\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z/
 
     class << self
-      # What keeps SSO logins from working safely, as translated messages.
-      def problems(settings)
-        missing = REQUIRED_SETTINGS.reject { |key, _label| settings[key].present? }.values
-        missing << :label_client_secret if client_secret(settings).blank?
-        problems = missing.map { |label| Discovery.problem(:problem_setting_missing, setting: label) }
-        issuer = settings['oauth_expected_issuer']
-        problems << Discovery.problem(:problem_issuer_tenant, setting: :label_expected_issuer) if issuer.present? && !valid_issuer?(issuer)
-        insecure = TLS_SETTINGS.select { |key, _label| settings[key].present? && !Discovery.secure_url?(settings[key]) }
-        problems + insecure.map { |_key, label| Discovery.problem(:problem_insecure_url, setting: label) }
+      def enabled?
+        on?('oauth_enabled')
       end
 
-      def client_secret(settings)
-        (configured_client_secret || settings['oauth_client_secret']).to_s
+      def sso_only?
+        enabled? && on?('oauth_sso_only')
+      end
+
+      # What keeps SSO logins from working safely, as translated messages.
+      def problems(provider)
+        missing = REQUIRED.reject { |name, _label| provider[name].present? }.values
+        missing << :label_client_secret if client_secret(provider).blank?
+        problems = missing.map { |label| Discovery.problem(:problem_setting_missing, setting: label) }
+        issuer = provider.expected_issuer
+        problems << Discovery.problem(:problem_issuer_tenant, setting: :label_expected_issuer) if issuer.present? && !valid_issuer?(issuer)
+        insecure = TLS.select { |name, _label| provider[name].present? && !Discovery.secure_url?(provider[name]) }
+        problems + insecure.map { |_name, label| Discovery.problem(:problem_insecure_url, setting: label) }
+      end
+
+      # The same for all providers together, while SSO is on.
+      def all_problems
+        return [] unless enabled?
+
+        providers = SsoProvider.available.to_a
+        return [Discovery.problem(:text_no_provider)] if providers.empty?
+
+        providers.flat_map { |provider| provider.problems.map { |problem| "#{provider.name}: #{problem}" } }
+      end
+
+      def client_secret(provider)
+        (configured_client_secret(provider) || provider.client_secret).to_s
       end
 
       # The client secret in config/configuration.yml, nil when it is not there.
-      def configured_client_secret
-        Redmine::Configuration[CLIENT_SECRET_KEY].presence
+      def configured_client_secret(provider)
+        Redmine::Configuration[client_secret_key(provider)].presence if provider.persisted?
+      end
+
+      def client_secret_key(provider)
+        provider.id == 1 ? CLIENT_SECRET_KEY : "#{CLIENT_SECRET_KEY}_#{provider.id}"
       end
 
       # Every tenant shares the keys of Entra ID, so its issuer has to name one
@@ -74,19 +98,25 @@ module BlessThisRedmineSso
         issuer.to_s[ENTRA_ISSUER, 1]
       end
 
-      def login_field(settings)
-        value = settings['oauth_login_field'].to_s
+      def login_field(provider)
+        value = provider.login_field.to_s
         former = value.delete(' ')
         FORMER_LOGIN_FIELDS.include?(former) ? former.delete_prefix('name,') : value
       end
 
       # The user info keys that may hold the login, in the configured order.
-      def login_keys(settings)
-        login_field(settings).split(',').map(&:strip).reject(&:blank?)
+      def login_keys(provider)
+        login_field(provider).split(',').map(&:strip).reject(&:blank?)
       end
 
-      def name_as_login?(settings)
-        login_keys(settings).any? { |key| NAME_KEYS.include?(key.downcase) }
+      def name_as_login?(provider)
+        login_keys(provider).any? { |key| NAME_KEYS.include?(key.downcase) }
+      end
+
+      private
+
+      def on?(name)
+        %w[1 true].include?(Setting.plugin_bless_this_redmine_sso[name].to_s.downcase)
       end
     end
   end

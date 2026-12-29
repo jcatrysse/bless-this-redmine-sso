@@ -13,7 +13,7 @@ try {
   configure({ oauth_enabled: '0' });
   await t.anonymous();
   await t.go('/login');
-  check(t, (await t.page.locator('#oauth-login-submit').count()) === 0, 'disabled: no SSO button');
+  check(t, (await t.page.locator('.oauth-login-submit').count()) === 0, 'disabled: no SSO button');
   await t.shot('disabled-no-button', 'Plugin disabled: the login page is core only, no SSO button');
   await t.go('/oauth/sso/authorize');
   check(t, new URL(t.page.url()).pathname === '/login' && (await t.page.locator('#flash_error').count()) === 1, 'disabled: /oauth/sso/authorize refuses');
@@ -23,7 +23,7 @@ try {
   configure({ oauth_token_url: '' });
   await t.anonymous();
   await t.go('/login');
-  await t.page.click('#oauth-login-submit');
+  await t.page.click('.oauth-login-submit');
   await t.settle();
   check(t, new URL(t.page.url()).pathname === '/login', 'not configured: back on /login');
   check(t, (await t.page.locator('#flash_error').count()) === 1, 'not configured: error shown');
@@ -52,7 +52,7 @@ try {
   check(t, new URL(t.page.url()).pathname === '/login', `SSO-only refusal stays in Redmine (at ${t.page.url()})`);
   check(t, (await t.page.locator('#flash_error').count()) === 1 && (await t.page.locator('#username').count()) === 0, 'SSO-only refusal: the reason, and no password form');
   await t.shot('sso-only-refused', 'SSO-only, locked user: the reason and a button to try again, no password form');
-  await t.page.click('#oauth-login-submit');
+  await t.page.click('.oauth-login-submit');
   await t.page.waitForURL(u => u.href.startsWith(IDP), { timeout: 15000 });
 
   // the password form is not reachable, and a POST with a valid password does not log in

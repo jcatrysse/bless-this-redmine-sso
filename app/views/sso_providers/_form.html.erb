@@ -1,0 +1,309 @@
+<%= error_messages_for provider %>
+<% url_size = 70 %>
+
+<div class="box tabular">
+  <p><%= f.text_field :name, label: sso_text(:label_provider_name), placeholder: sso_text(:placeholder_provider_name), required: true, size: 40, maxlength: 255 %><%= sso_hint(:hint_provider_name) %></p>
+  <p><%= f.check_box :active, label: l(:field_active) %></p>
+</div>
+
+<fieldset class="box tabular" id="oauth_discovery">
+  <legend><%= sso_text(:label_quick_setup) %></legend>
+  <p><em class="info"><%= sso_text(:hint_quick_setup_html) %></em></p>
+  <p>
+    <%= label_tag 'oauth_discovery_provider', sso_text(:label_provider_template) %>
+    <%= select_tag 'oauth_discovery_provider',
+                   options_for_select([[sso_text(:label_select_template), ''], [sso_text(:label_google), 'google'],
+                                       [sso_text(:label_microsoft), 'microsoft'], [sso_text(:label_casdoor), 'casdoor'],
+                                       [sso_text(:label_custom_provider), 'custom']]), name: nil %>
+  </p>
+  <p id="oauth_discovery_tenant_field" style="display:none">
+    <%= label_tag 'oauth_discovery_tenant', sso_text(:label_microsoft_tenant) %>
+    <%= text_field_tag 'oauth_discovery_tenant', '', name: nil, placeholder: sso_text(:placeholder_microsoft_tenant), size: url_size %>
+  </p>
+  <p id="oauth_discovery_base_url_field" style="display:none">
+    <%= label_tag 'oauth_discovery_base_url', sso_text(:label_casdoor_base_url) %>
+    <%= text_field_tag 'oauth_discovery_base_url', '', name: nil, placeholder: sso_text(:placeholder_casdoor_base_url), size: url_size %>
+  </p>
+  <p>
+    <%= label_tag 'oauth_discovery_url', sso_text(:label_discovery_url) %>
+    <%= text_field_tag 'oauth_discovery_url', '', name: nil, placeholder: sso_text(:placeholder_discovery_url), size: url_size %>
+    <%= sso_hint(:hint_discovery_url) %>
+  </p>
+  <p><%= button_tag sso_text(:button_load_from_discovery), type: 'button', name: nil, id: 'oauth_discovery_button', style: 'white-space: normal; height: auto;' %></p>
+  <div id="oauth_discovery_result" class="flash" style="display:none"></div>
+</fieldset>
+
+<fieldset class="box tabular">
+  <legend><%= sso_text(:label_client_credentials) %></legend>
+  <p><%= f.text_field :client_id, label: sso_text(:label_client_id), placeholder: sso_text(:placeholder_client_id), size: url_size %></p>
+  <p>
+    <% if BlessThisRedmineSso::Connection.configured_client_secret(provider) %>
+      <%= content_tag 'label', sso_text(:label_client_secret) %>
+      <%= sso_hint(:hint_client_secret_configuration, key: BlessThisRedmineSso::Connection.client_secret_key(provider)) %>
+    <% else %>
+      <%= f.password_field :client_secret, label: sso_text(:label_client_secret), placeholder: sso_text(:placeholder_client_secret), autocomplete: 'new-password' %>
+      <%= sso_hint(:hint_client_secret_keep) if provider.persisted? && provider.client_secret.present? %>
+    <% end %>
+  </p>
+</fieldset>
+
+<fieldset class="box tabular">
+  <legend><%= sso_text(:label_oauth_endpoints) %></legend>
+  <% %i[authorize_url token_url userinfo_url scope].each do |name| %>
+    <p>
+      <%= f.text_field name, label: sso_text(:"label_#{name}"), placeholder: sso_text(:"placeholder_#{name}"), size: url_size %>
+      <%= sso_hint(:"hint_#{name}") %>
+    </p>
+  <% end %>
+</fieldset>
+
+<fieldset class="box tabular">
+  <legend><%= sso_text(:label_token_validation) %></legend>
+  <% %i[expected_issuer expected_client_id jwks_url].each do |name| %>
+    <p>
+      <%= f.text_field name, label: sso_text(:"label_#{name}"), placeholder: sso_text(:"placeholder_#{name}"), size: url_size %>
+      <%= sso_hint(:"hint_#{name}") %>
+    </p>
+  <% end %>
+  <p><%= f.check_box :pkce, label: sso_text(:label_use_pkce) %><%= sso_hint(:hint_use_pkce) %></p>
+  <p>
+    <%= f.text_field :redirect_uri, label: sso_text(:label_redirect_uri), placeholder: sso_text(:placeholder_redirect_uri), size: url_size %>
+    <%= sso_hint(:hint_redirect_uri, url: "#{request.base_url}/oauth/callback") %>
+  </p>
+  <p>
+    <%= f.text_field :logout_url, label: sso_text(:label_logout_url), placeholder: sso_text(:placeholder_logout_url), size: url_size %>
+    <%= sso_hint(:hint_logout_url) %>
+  </p>
+  <p><%= f.check_box :bypass_twofa, label: sso_text(:label_bypass_twofa) %><%= sso_hint(:hint_bypass_twofa) %></p>
+</fieldset>
+
+<fieldset class="box tabular">
+  <legend><%= sso_text(:label_user_mapping) %></legend>
+  <p>
+    <%= f.select :mapping_preset, [[sso_text(:label_generic_openid), 'generic'], [sso_text(:label_microsoft), 'microsoft'],
+                                   [sso_text(:label_google), 'google'], [sso_text(:label_casdoor), 'casdoor']],
+                 label: sso_text(:label_mapping_preset) %>
+    <%= sso_hint(:hint_mapping_preset) %>
+  </p>
+  <p>
+    <%= f.text_field :login_field, value: BlessThisRedmineSso::Connection.login_field(provider), label: sso_text(:label_login_field),
+                                   placeholder: sso_text(:placeholder_login_field), size: url_size %>
+    <%= sso_hint(:hint_login_field) %>
+  </p>
+  <%= content_tag 'div', sso_text(:warning_login_field_name),
+                  id: 'oauth_login_field_warning', class: 'flash warning',
+                  style: ('display: none;' unless BlessThisRedmineSso::Connection.name_as_login?(provider)),
+                  data: { keys: BlessThisRedmineSso::Connection::NAME_KEYS } %>
+  <p><%= f.check_box :case_insensitive_login, label: sso_text(:label_case_insensitive_login) %><%= sso_hint(:hint_case_insensitive_login) %></p>
+  <% %i[email_field firstname_field lastname_field].each do |name| %>
+    <p>
+      <%= f.text_field name, label: sso_text(:"label_#{name}"), placeholder: sso_text(:"placeholder_#{name}"), size: url_size %>
+      <%= sso_hint(:"hint_#{name}") %>
+    </p>
+  <% end %>
+  <% UserCustomField.sorted.each do |field| %>
+    <p>
+      <%= label_tag "sso_provider_custom_fields_#{field.id}", sso_text(:label_custom_field, name: field.name) %>
+      <%= text_field_tag "sso_provider[custom_fields][#{field.id}]", provider.custom_fields[field.id.to_s],
+                         placeholder: sso_text(:placeholder_custom_field), size: url_size, id: "sso_provider_custom_fields_#{field.id}" %>
+      <%= sso_hint(:hint_custom_field) %>
+    </p>
+  <% end %>
+  <p><em class="info"><%= t('bless_this_redmine_sso.hint_tip_validate_flow_html') %></em></p>
+</fieldset>
+
+<fieldset class="box tabular">
+  <legend><%= sso_text(:label_user_provisioning) %></legend>
+  <p>
+    <%= f.select :accounts, sso_accounts_options(provider), label: sso_text(:label_accounts) %>
+    <%= sso_hint(:hint_accounts) %>
+  </p>
+  <% if provider.auth_source_id && !AuthSource.exists?(id: provider.auth_source_id) %>
+    <%= content_tag 'div', sso_text(:warning_auth_source_missing), id: 'oauth_auth_source_warning', class: 'flash warning' %>
+  <% end %>
+  <p><%= f.check_box :auto_create, label: sso_text(:label_auto_create) %><%= sso_hint(:hint_auto_create) %></p>
+  <p><%= f.check_box :update_existing, label: sso_text(:label_update_existing) %><%= sso_hint(:hint_update_existing) %></p>
+  <p><%= f.check_box :match_by_email, label: sso_text(:label_match_by_email) %><%= sso_hint(:hint_match_by_email) %></p>
+  <p>
+    <%= f.text_field :default_groups, label: sso_text(:label_default_groups), placeholder: sso_text(:placeholder_default_groups), size: url_size %>
+    <%= sso_hint(:hint_default_groups) %>
+  </p>
+</fieldset>
+
+<fieldset class="box collapsible collapsed">
+  <legend onclick="toggleFieldset(this);" class="icon icon-collapsed"><%= sprite_icon('angle-right', sso_text(:label_example_configurations)) %></legend>
+  <div style="display: none;">
+  <h5><%= sso_text(:label_for_casdoor) %></h5>
+  <ul>
+    <li><strong><%= sso_text(:label_authorize_url) %>:</strong> http://localhost:8082/login/oauth/authorize</li>
+    <li><strong><%= sso_text(:label_token_url) %>:</strong> http://localhost:8082/api/login/oauth/access_token</li>
+    <li><strong><%= sso_text(:label_userinfo_url) %>:</strong> http://localhost:8082/api/userinfo</li>
+    <li><strong><%= sso_text(:label_expected_issuer) %>:</strong> http://localhost:8082</li>
+    <li><strong><%= sso_text(:label_jwks_url) %>:</strong> http://localhost:8082/.well-known/jwks</li>
+    <li><strong><%= sso_text(:label_logout_url) %>:</strong> http://localhost:8082/logout</li>
+    <li><strong><%= sso_text(:label_scope) %>:</strong> openid email profile</li>
+  </ul>
+
+  <h5><%= sso_text(:label_for_google) %></h5>
+  <ul>
+    <li><strong><%= sso_text(:label_authorize_url) %>:</strong> https://accounts.google.com/o/oauth2/v2/auth</li>
+    <li><strong><%= sso_text(:label_token_url) %>:</strong> https://oauth2.googleapis.com/token</li>
+    <li><strong><%= sso_text(:label_userinfo_url) %>:</strong> https://openidconnect.googleapis.com/v1/userinfo</li>
+    <li><strong><%= sso_text(:label_expected_issuer) %>:</strong> https://accounts.google.com</li>
+    <li><strong><%= sso_text(:label_jwks_url) %>:</strong> https://www.googleapis.com/oauth2/v3/certs</li>
+    <li><strong><%= sso_text(:label_scope) %>:</strong> openid email profile</li>
+  </ul>
+
+  <h5><%= sso_text(:label_for_microsoft) %></h5>
+  <ul>
+    <li><strong><%= sso_text(:label_authorize_url) %>:</strong> https://login.microsoftonline.com/{tenant}/oauth2/v2.0/authorize</li>
+    <li><strong><%= sso_text(:label_token_url) %>:</strong> https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token</li>
+    <li><strong><%= sso_text(:label_userinfo_url) %>:</strong> https://graph.microsoft.com/v1.0/me</li>
+    <li><strong><%= sso_text(:label_expected_issuer) %>:</strong> https://login.microsoftonline.com/{tenant}/v2.0</li>
+    <li><strong><%= sso_text(:label_jwks_url) %>:</strong> https://login.microsoftonline.com/{tenant}/discovery/v2.0/keys</li>
+    <li><strong><%= sso_text(:label_scope) %>:</strong> openid email profile offline_access User.Read</li>
+  </ul>
+  </div>
+</fieldset>
+
+<%= javascript_tag do %>
+  (function() {
+    function field(name) { return document.getElementById('sso_provider_' + name); }
+
+    var loginFieldWarning = document.getElementById('oauth_login_field_warning');
+
+    function toggleLoginFieldWarning() {
+      var names = JSON.parse(loginFieldWarning.dataset.keys);
+      var named = field('login_field').value.split(',').some(function(key) {
+        return names.indexOf(key.trim().toLowerCase()) !== -1;
+      });
+      loginFieldWarning.style.display = named ? '' : 'none';
+    }
+
+    field('login_field').addEventListener('input', toggleLoginFieldWarning);
+
+    var presets = {
+      generic: {
+        login: 'preferred_username,sub,login,userPrincipalName',
+        email: 'email,mail,userPrincipalName',
+        firstname: 'given_name,firstName,first_name,givenName',
+        lastname: 'family_name,lastName,last_name,sn'
+      },
+      microsoft: {
+        login: 'userPrincipalName',
+        email: 'mail,userPrincipalName',
+        firstname: 'givenName',
+        lastname: 'sn,surname'
+      },
+      google: {
+        login: 'email',
+        email: 'email',
+        firstname: 'given_name',
+        lastname: 'family_name'
+      },
+      casdoor: {
+        login: 'preferred_username,sub',
+        email: 'email',
+        firstname: 'given_name,firstName',
+        lastname: 'family_name,lastName'
+      }
+    };
+
+    field('mapping_preset').addEventListener('change', function() {
+      var preset = presets[this.value];
+      if (!preset) { return; }
+      Object.keys(preset).forEach(function(name) { field(name + '_field').value = preset[name]; });
+      toggleLoginFieldWarning();
+    });
+
+    var discoveryProvider = document.getElementById('oauth_discovery_provider');
+    var discoveryTenant = document.getElementById('oauth_discovery_tenant');
+    var discoveryBase = document.getElementById('oauth_discovery_base_url');
+    var discoveryUrl = document.getElementById('oauth_discovery_url');
+    var discoveryResult = document.getElementById('oauth_discovery_result');
+
+    function computedDiscoveryUrl() {
+      var tenant = discoveryTenant.value.trim();
+      var base = discoveryBase.value.trim();
+      switch (discoveryProvider.value) {
+        case 'google':
+          return 'https://accounts.google.com/.well-known/openid-configuration';
+        case 'microsoft':
+          return tenant && 'https://login.microsoftonline.com/' + encodeURIComponent(tenant) + '/v2.0/.well-known/openid-configuration';
+        case 'casdoor':
+          if (base && !/^https?:/i.test(base)) { base = 'https://' + base; }
+          return base && base.replace(/\/+$/, '') + '/.well-known/openid-configuration';
+        default:
+          return '';
+      }
+    }
+
+    // What somebody typed in the address stays.
+    function updateDiscoveryUrl() {
+      if (discoveryUrl.value && discoveryUrl.value !== discoveryUrl.dataset.autoValue) { return; }
+      discoveryUrl.value = computedDiscoveryUrl();
+      discoveryUrl.dataset.autoValue = discoveryUrl.value;
+    }
+
+    function updateDiscoveryFields() {
+      document.getElementById('oauth_discovery_tenant_field').style.display = discoveryProvider.value === 'microsoft' ? 'block' : 'none';
+      document.getElementById('oauth_discovery_base_url_field').style.display = discoveryProvider.value === 'casdoor' ? 'block' : 'none';
+      updateDiscoveryUrl();
+    }
+
+    updateDiscoveryFields();
+    discoveryProvider.addEventListener('change', updateDiscoveryFields);
+    discoveryTenant.addEventListener('input', updateDiscoveryUrl);
+    discoveryBase.addEventListener('input', updateDiscoveryUrl);
+
+    function showDiscoveryMessage(success, message, warnings) {
+      var list = document.createElement('ul');
+      warnings.forEach(function(warning) {
+        list.appendChild(document.createElement('li')).textContent = warning;
+      });
+      discoveryResult.className = 'flash ' + (success ? 'notice' : 'error');
+      discoveryResult.textContent = message;
+      if (warnings.length) { discoveryResult.appendChild(list); }
+      discoveryResult.style.display = 'block';
+    }
+
+    function fillIn(settings) {
+      Object.keys(settings).forEach(function(key) {
+        var name = key.replace(/^oauth_(provider_)?/, '');
+        var element = field(name);
+        // The name is for the button, so one that is filled in stays.
+        if (!element || (name === 'name' && element.value)) { return; }
+        element.value = settings[key];
+        if (element.tagName === 'SELECT') { element.dispatchEvent(new Event('change')); }
+      });
+    }
+
+    document.getElementById('oauth_discovery_button').addEventListener('click', function() {
+      discoveryResult.style.display = 'none';
+      fetch('<%= j url_for(controller: 'oauth', action: 'discover') %>', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+        },
+        body: JSON.stringify({
+          provider: discoveryProvider.value === 'custom' ? '' : discoveryProvider.value,
+          discovery_url: discoveryUrl.value.trim(),
+          tenant: discoveryTenant.value.trim(),
+          base_url: discoveryBase.value.trim()
+        })
+      }).then(function(response) {
+        return response.json().then(function(data) {
+          if (!response.ok || !data.settings) { throw new Error(data.error || response.statusText); }
+          return data;
+        });
+      }).then(function(data) {
+        fillIn(data.settings);
+        discoveryUrl.value = discoveryUrl.dataset.autoValue = data.discovery_url;
+        showDiscoveryMessage(true, '<%= j sso_text(:notice_discovery_success) %>', data.warnings);
+      }).catch(function(error) {
+        showDiscoveryMessage(false, '<%= j sso_text(:notice_discovery_failure) %> ' + error.message, []);
+      });
+    });
+  })();
+<% end %>

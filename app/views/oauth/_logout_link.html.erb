@@ -1,0 +1,2 @@
+<%= link_to (many ? l(:label_sso_logout_provider, scope: :bless_this_redmine_sso, provider: provider.name) : l(:label_sso_logout, scope: :bless_this_redmine_sso)),
+            provider.logout_url, class: 'logout' %>

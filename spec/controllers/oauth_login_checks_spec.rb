@@ -53,7 +53,7 @@ RSpec.describe OauthController, type: :controller do
   # that are nil are left out of the id_token.
   def sso_login(user_info, claims: {}, header: {}, key: rsa_key, algorithm: 'RS256')
     session.delete(:user_id)
-    Setting.plugin_bless_this_redmine_sso = settings
+    configure_sso(settings)
     get :authorize
     query = Rack::Utils.parse_nested_query(URI.parse(response.location).query)
     payload = {
@@ -127,8 +127,7 @@ RSpec.describe OauthController, type: :controller do
     end
 
     it 'is not name by default' do
-      defaults = Setting.available_settings['plugin_bless_this_redmine_sso']['default']
-      expect(defaults['oauth_login_field'].split(',')).to eq(%w[preferred_username sub login userPrincipalName])
+      expect(SsoProvider.new.login_field.split(',')).to eq(%w[preferred_username sub login userPrincipalName])
     end
   end
   describe 'the issuer' do
@@ -136,7 +135,7 @@ RSpec.describe OauthController, type: :controller do
 
     it 'is required to start a login' do
       settings['oauth_expected_issuer'] = ''
-      Setting.plugin_bless_this_redmine_sso = settings
+      configure_sso(settings)
       get :authorize
       expect(response).to redirect_to(signin_path)
       expect(flash[:error]).to eq(message(:flash_oauth_not_configured))
@@ -144,7 +143,7 @@ RSpec.describe OauthController, type: :controller do
 
     it 'is required to accept an id_token' do
       user = create_user
-      Setting.plugin_bless_this_redmine_sso = settings.merge('oauth_expected_issuer' => '')
+      configure_sso(settings.merge('oauth_expected_issuer' => ''))
       token = JWT.encode({ 'iss' => 'https://other.example.com', 'aud' => 'cid', 'sub' => 's-1',
                            'exp' => Time.now.to_i + 300 }, rsa_key, 'RS256', kid: jwk.kid)
       allow(controller).to receive(:exchange_code_for_token).and_return('access_token' => 'at', 'id_token' => token)
@@ -158,10 +157,10 @@ RSpec.describe OauthController, type: :controller do
     %w[common organizations consumers example.onmicrosoft.com].each do |name|
       it "of Microsoft cannot be #{name}" do
         settings['oauth_expected_issuer'] = "https://login.microsoftonline.com/#{name}/v2.0"
-        Setting.plugin_bless_this_redmine_sso = settings
+        configure_sso(settings)
         get :authorize
         expect(response).to redirect_to(signin_path)
-        expect(BlessThisRedmineSso::Connection.problems(settings))
+        expect(@sso_provider.problems)
           .to eq([message(:problem_issuer_tenant, setting: message(:label_expected_issuer))])
       end
     end
@@ -195,19 +194,20 @@ RSpec.describe OauthController, type: :controller do
       .each do |setting, label|
         it "need https: #{setting}" do
           settings[setting] = 'http://id.example.com/path'
-          Setting.plugin_bless_this_redmine_sso = settings
+          configure_sso(settings)
           get :authorize
           expect(response).to redirect_to(signin_path)
-          expect(BlessThisRedmineSso::Connection.problems(settings)).to eq([message(:problem_insecure_url, setting: message(label))])
+          expect(@sso_provider.problems).to eq([message(:problem_insecure_url, setting: message(label))])
 
           settings[setting] = 'http://localhost:8082/path'
-          expect(BlessThisRedmineSso::Connection.problems(settings)).to be_empty
+          configure_sso(settings)
+          expect(@sso_provider.problems).to be_empty
         end
       end
 
     it 'are not contacted without https' do
       settings.merge!('oauth_token_url' => 'http://id.example.com/token', 'oauth_userinfo_url' => 'http://id.example.com/me')
-      Setting.plugin_bless_this_redmine_sso = settings
+      configure_sso(settings)
       expect(Net::HTTP).not_to receive(:new)
       expect { controller.send(:exchange_code_for_token, 'code') }.to raise_error(/not an https/)
       expect { controller.send(:get_user_info, 'at') }.to raise_error(/not an https/)
@@ -231,7 +231,7 @@ RSpec.describe OauthController, type: :controller do
     end
 
     it 'is new for every login and used once' do
-      Setting.plugin_bless_this_redmine_sso = settings
+      configure_sso(settings)
       sent = Array.new(2) do
         get :authorize
         Rack::Utils.parse_nested_query(URI.parse(response.location).query)['nonce']
@@ -245,7 +245,7 @@ RSpec.describe OauthController, type: :controller do
   end
 
   it 'uses PKCE by default' do
-    expect(Setting.available_settings['plugin_bless_this_redmine_sso']['default']['oauth_pkce']).to be(true)
+    expect(SsoProvider.new.pkce).to be(true)
   end
 
   describe 'the id_token' do
@@ -490,7 +490,7 @@ RSpec.describe OauthController, type: :controller do
     end
 
     it 'is off by default' do
-      expect(Setting.available_settings['plugin_bless_this_redmine_sso']['default']['oauth_auth_source_id']).to eq('')
+      expect(SsoProvider.new.accounts).to eq('any')
       settings['oauth_auth_source_id'] = ''
       users = [create_user, create_user(auth_source_id: mode.id)]
       expect(users.map.with_index { |user, i| new_identity(user.login, sub: "s-#{i}") }).to eq(users.map(&:id))
@@ -563,7 +563,7 @@ RSpec.describe OauthController, type: :controller do
 
   describe 'creating accounts' do
     it 'is off by default' do
-      expect(Setting.available_settings['plugin_bless_this_redmine_sso']['default']['oauth_auto_create']).to be(false)
+      expect(SsoProvider.new.auto_create).to be(false)
     end
 
     it 'stays on where it was saved as on' do

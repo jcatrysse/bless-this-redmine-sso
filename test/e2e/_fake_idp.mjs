@@ -40,7 +40,9 @@ export const IDENTITIES = {
   otherinfo: { sub: 'sub-otherinfo', preferred_username: 'manager', email: 'manager@example.net', tokenSub: 'sub-someone-else' },
 };
 
-export async function startIdp() {
+// A second provider is another port with a client of its own.
+export async function startIdp({ port = IDP_PORT, clientId = CLIENT_ID, clientSecret = CLIENT_SECRET, name = 'FakeIdP' } = {}) {
+  const IDP = `http://127.0.0.1:${port}`;
   const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
   const rogue = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey;
   const kid = 'e2e-key-1';
@@ -53,7 +55,7 @@ export async function startIdp() {
   function idToken(claims, key) {
     const now = Math.floor(Date.now() / 1000);
     const head = b64({ alg: 'RS256', typ: 'JWT', kid });
-    const body = b64({ iss: IDP, aud: CLIENT_ID, iat: now, exp: now + 300, ...claims });
+    const body = b64({ iss: IDP, aud: clientId, iat: now, exp: now + 300, ...claims });
     const sig = crypto.sign('RSA-SHA256', Buffer.from(`${head}.${body}`), key).toString('base64url');
     return `${head}.${body}.${sig}`;
   }
@@ -81,8 +83,8 @@ export async function startIdp() {
       const rows = Object.keys(IDENTITIES).map(name =>
         `<li><a id="as-${name}" href="/approve?${new URLSearchParams({ ...q, who: name })}">${esc(name)}</a></li>`).join('');
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      return res.end(`<!doctype html><title>FakeIdP</title><style>body{font-family:sans-serif;margin:2em}code{background:#eee}</style>
-<h1>FakeIdP sign-in</h1><p>Request from <code>${esc(q.client_id)}</code>, prompt=<code id="prompt">${esc(q.prompt || '(none)')}</code>,
+      return res.end(`<!doctype html><title>${name}</title><style>body{font-family:sans-serif;margin:2em}code{background:#eee}</style>
+<h1>${name} sign-in</h1><p>Request from <code>${esc(q.client_id)}</code>, prompt=<code id="prompt">${esc(q.prompt || '(none)')}</code>,
 max_age=<code id="max-age">${esc(q.max_age || '(none)')}</code>,
 PKCE <code id="pkce">${esc(q.code_challenge_method || 'off')}</code>, scope <code>${esc(q.scope)}</code></p>
 <p>Sign in as:</p><ul>${rows}</ul><p><a id="deny" href="/approve?${new URLSearchParams({ ...q, who: '', deny: '<b>access_denied</b>' })}">Deny</a></p>`);
@@ -103,7 +105,7 @@ PKCE <code id="pkce">${esc(q.code_challenge_method || 'off')}</code>, scope <cod
     if (url.pathname === '/token' && req.method === 'POST') {
       const grant = codes.get(body.code);
       codes.delete(body.code);
-      if (!grant || body.client_id !== CLIENT_ID || body.client_secret !== CLIENT_SECRET || body.redirect_uri !== grant.redirect_uri) {
+      if (!grant || body.client_id !== clientId || body.client_secret !== clientSecret || body.redirect_uri !== grant.redirect_uri) {
         return json(res, 400, { error: 'invalid_grant' });
       }
       if (grant.challenge) {
@@ -134,7 +136,7 @@ PKCE <code id="pkce">${esc(q.code_challenge_method || 'off')}</code>, scope <cod
     json(res, 404, { error: 'not_found' });
   });
 
-  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(IDP_PORT, '127.0.0.1', resolve); });
+  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', resolve); });
   return {
     requests,
     last(path) { return [...requests].reverse().find(r => r.path === path); },

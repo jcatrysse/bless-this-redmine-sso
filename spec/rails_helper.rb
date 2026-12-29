@@ -24,4 +24,4 @@ else
   warn 'Rails environment not loaded. RSpec Rails features unavailable.'
 end
 
-# Additional setup for Redmine plugin specs could be placed here.
+require_relative 'support/sso_settings' if defined?(SsoProvider)

@@ -55,6 +55,11 @@
 - Admin menu icon on Redmine 6+.
 - End-to-end scenarios against a fake OpenID provider (`test/e2e`).
 
+- Several providers, each with its own app registration, accounts, mapping, provisioning, MFA bypass and logout URL. Run `redmine:plugins:migrate`: the present settings become the first provider, and logins keep working without a change at the provider.
+  - Administration > BlessThis SSO is now the list of providers. What is the same for all of them stays in the plugin settings: SSO on or off, SSO-only mode and the maximum age of a confirmation.
+  - The login page has a button per provider. In SSO-only mode with several active providers there is a page to choose one; with one, the login goes straight to it as before.
+  - An account belongs to one provider: it has one linked identity, and every provider has accounts of its own. After a change of the expected issuer, linked accounts are refused until the old link is removed (README, Linked accounts).
+  - The rake tasks take `PROVIDER=` (ID or name) and are about the first provider without it. In `config/configuration.yml` the client secret of the other providers has their ID after the key.
 - A setting to link and create only accounts with one authentication mode. New accounts then get that mode and no Redmine password. Any account by default, as before.
 - The sudo form has no password field for users whose authentication mode never accepts a password.
 - A button "Confirm with" (name of the provider) where Redmine asks for the password again (sudo mode), for users with a linked identity: a new sign-in at the provider confirms the action. The provider has to send `auth_time` in the id_token; the setting "Maximum age of a confirmation" says how old it may be (5 minutes by default).
